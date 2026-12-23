@@ -1,6 +1,6 @@
 // A base publicada, a versão anterior e as alterações locais são independentes.
 const legacy=cards.map(k=>({...k}))
-for(const [id,d] of vampirePatch)Object.assign(cards[id],{d,pending:false})
+for(const [id,d] of [...vampirePatch,...clanPatch])Object.assign(cards[id],{d,pending:false})
 const official=cards.map(k=>({...k})),art0={...art}
 const labKey='hv-oficina-1',fields={cost:'Autodano',power:'Dano',block:'Bloqueio',heal:'Cura',draw:'Compra',break:'Remover bloqueio',dot:'Dano por turno',turns:'Duração',reduce:'Reduzir próximo ataque',skip:'Impedir ataques rivais'}
 const keysFor=t=>Object.keys(fields).filter(k=>t===1?!['power','break'].includes(k):k!=='block')

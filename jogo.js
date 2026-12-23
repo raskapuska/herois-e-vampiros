@@ -51,7 +51,7 @@ function render(){
  let status=g.end|| (done?'Resultado':g.phase===3?'Calculando dano':(you?'Sua vez':'Computador')+' · '+types[g.phase])
  let msg=done?('Dano final '+r.hurt+' · Você '+g.last.before[0]+' → '+g.last.after[0]+' · CPU '+g.last.before[1]+' → '+g.last.after[1]):g.phase===0?'Escolha o ataque':('Dano '+r.hit+'  −  Bloqueio '+r.block+'  =  '+r.hurt)
  if(!done&&g.phase<3&&!list.length)msg=g.blocked[g.phase]?'Ação impedida':'Sem carta válida nesta fase'
- if(!done&&g.phase===0&&cpu&&list.length)msg="O adversário está escolhendo o ataque"
+ if(!done&&g.phase===0&&!you&&list.length)msg="O adversário está escolhendo o ataque"
  let shown=selected||g.played.filter(Boolean).at(-1)
  app.innerHTML=`<section class="arena">${bar(1)}<div class="field"><div class="table"><div class="hand">${pile(q)}${q.hand.map(()=>image('back'+q.c,'back')).join('')}</div>
  <div class="middle" aria-live="polite"><small>Turno ${g.turn} &nbsp; ◆ &nbsp; ${status}</small><div class="flow">${types.map((t,i)=>`<button class="phase ${g.phase===i?'current':''}" ${g.played[i]?'onclick="selectCard('+g.played[i].id+')"':'disabled'}>${image('type'+i)}<span><b>${t}</b>${g.played[i]?.n||(i<g.phase?'Passou':'—')}</span></button>`).join('')}</div>${msg}</div>

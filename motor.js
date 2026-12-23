@@ -6,8 +6,9 @@ function stats(card){
 }
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function player(c,deck){return {c,hp:40,hand:[],deck:shuffle(deck),skip:0,silence:0,freeze:0,reduce:0,curse:false,dots:[]}}
-function draw(p,n){p.hand.push(...p.deck.splice(0,Math.max(0,n)))}
+function draw(p,n){if(n>p.deck.length)p.empty=true;p.hand.push(...p.deck.splice(0,Math.max(0,n)))}
 function duel(a,b,config){
+ if([a,b].some(p=>p.deck.length!==30))throw Error("Use exatamente 30 cartas")
  const g={p:[a,b],turn:1,active:0,phase:0,played:[],log:[],config,end:'',reveal:[],last:null}
  for(const p of g.p)draw(p,config.size)
  start(g);return g
@@ -16,25 +17,30 @@ function actor(g){return g.phase===1?1-g.active:g.active}
 function check(g){
  let [p,q]=g.p
  if(p.hp<=0||q.hp<=0)g.end=p.hp<=0?(q.hp<=0?'Queda simultânea': 'Derrota'):'Vitória'
+ if(!g.end&&(p.empty||q.empty)){
+   g.reason='Sem cartas para comprar'+(p.empty&&q.empty?' nos dois decks.':p.empty?' no seu deck.':' no deck do adversário.')
+   g.end=p.empty?(q.empty?'Empate':'Derrota'):'Vitória'
+ }
  return g.end
 }
 function start(g){
  let p=g.p[g.active];g.phase=0;g.played=[]
  if(g.turn>1)for(let x of g.p)draw(x,g.config.size-x.hand.length)
+ if(check(g))return
  for(let dot of p.dots){p.hp-=dot.dmg;dot.left--;g.log.push('Dano contínuo em '+clans[p.c]+' −'+dot.dmg)}
  p.dots=p.dots.filter(d=>d.left>0)
  g.blocked=[p.skip>0||p.freeze>0,g.p[1-g.active].freeze>0,p.silence>0||p.freeze>0||(g.config.skip&&(p.skip>0))]
  for(let k of ['skip','silence','freeze'])p[k]=Math.max(0,p[k]-1)
  if(check(g))return
- if(g.p.every(x=>!x.dots.length&&!x.hand.some(k=>k.t!==1)&&(!x.deck.length||x.hand.length>=g.config.size)))g.end='Teste sem jogadas possíveis'
+ if(g.p.every(x=>!x.dots.length&&!x.hand.some(k=>k.t!==1)&&(!x.deck.length||x.hand.length>=g.config.size)))g.end='Empate sem jogadas possíveis'
 }
 function legal(g){if(g.end||g.phase>2||g.blocked[g.phase]||g.phase===1&&!g.played[0])return []
  return g.p[actor(g)].hand.filter(k=>k.t===g.phase&&!k.pending)}
-function play(g,k){
+function play(g,k,reason){
  const list=legal(g),i=actor(g),p=g.p[i]
- if(g.end||g.phase>2||(k?!list.includes(k):list.length&&g.phase!==1))return false
+ if(g.end||g.phase>2||(k&&!list.includes(k)))return false
  if(k)p.hand.splice(p.hand.indexOf(k),1)
- g.log.push(g.turn+' · '+(i?'CPU':'Você')+' · '+types[g.phase]+' — '+(k?k.n:g.blocked[g.phase]?'Impedido':list.length?'Passou':'Sem jogada'))
+ g.log.push(g.turn+' · '+(i?'CPU':'Você')+' · '+types[g.phase]+' — '+(k?k.n:reason?reason:g.blocked[g.phase]?'Impedido':list.length?'Passou':'Sem jogada'))
  g.played[g.phase++]=k||null
  return true
 }

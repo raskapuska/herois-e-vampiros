@@ -2,25 +2,20 @@ const app=document.querySelector('#app'),modal=document.querySelector('#modal')
 document.documentElement.style.setProperty('--felt','url('+art.mesa+')')
 let clan=0,rival=1,config={size:5,skip:false},g=null,selected,tab=0,query='',timer,only=false
 const pool=c=>cards.filter(k=>k.c===c&&!k.pending)
-function preset(c){return [0,1,2].flatMap(t=>{let list=pool(c).filter(k=>k.t===t)
- if(t===2)list=list.filter(k=>stats(k).power||/início/.test(k.d))
- if(t===0)list.sort((a,b)=>stats(b).power-stats(a).power)
- if(t===1)list.sort((a,b)=>Math.abs(stats(a).block-5)-Math.abs(stats(b).block-5))
- return list.filter((_,i)=>i%2===0).slice(0,[13,10,7][t]).concat(list.filter((_,i)=>i%2)).slice(0,[13,10,7][t])
-}).map(k=>k.id)}
-let decks=clans.map((_,i)=>{try{let a=JSON.parse(localStorage.getItem('hv-1-'+i));if(Array.isArray(a))return a.filter(id=>pool(i).includes(cards[id]))}catch{}return preset(i)})
+function preset(c){return fixedDecks[c].slice()}
+let decks=clans.map((_,i)=>{try{let a=JSON.parse(localStorage.getItem('hv-1-'+i));if(Array.isArray(a))return a.filter(id=>cards[id]?.c===i)}catch{}return preset(i)})
 function save(){if(profile){profile.deck=decks[clan].slice();storeProfiles()}try{localStorage.setItem('hv-1-'+clan,JSON.stringify(decks[clan]))}catch{}}
 const image=(key,cls='')=>'<img alt="" class="'+cls+'" src="'+art[key]+'">'
-function lobby(){
+function lobby(){if(testing)return leaveTest()
  stop();g=null;modal.close()
  app.innerHTML=`<section class="lobby"><small>Duelo contra o computador</small><h1>Heróis <em>e</em> Vampiros</h1><div class="orn eyebrow">Escolha seu clã</div><div class="clans">${clans.map((n,i)=>`<button aria-pressed="${i===clan}" class="clan ${i===clan?'on':''}" onclick="chooseClan(${i})">${image('portrait'+i)}<section>${image('hp'+i,'sig')}<strong>${n}</strong>${['Ataques fortes','Defesas fortes','Magias fortes','Deck equilibrado'][i]}</section></button>`).join('')}</div>
  <div class="slab">${scoreboard()}<div class="row"><label>Adversário <select onchange="rival=+this.value">${clans.map((n,i)=>`<option value="${i}" ${i===rival?'selected':''}>${n}</option>`).join('')}</select></label><b>40 pontos de ${life[clan].toLowerCase()}</b><button onclick="builder()">Montar deck · ${decks[clan].length}/30</button></div>
- <p class="note">20 segundos por fase · Ataque, Defesa e Magia</p><div class="actions"><button onclick="rules()">Regras do duelo</button><button class="primary" onclick="begin()">${decks[clan].length===30?"Iniciar duelo":"Ajustar deck"}</button></div></div></section>`
+ <p class="note">20 segundos por fase · Ataque, Defesa e Magia</p><div class="actions"><button onclick="editor()">Editar cartas</button><button onclick="rules()">Regras do duelo</button><button class="primary" onclick="begin()">${decks[clan].length===30?"Iniciar duelo":"Ajustar deck"}</button></div></div></section>`
 }
 function popup(title,body){modal.innerHTML='<nav><h2>'+title+'</h2><button aria-label="Fechar" onclick="modal.close()">×</button></nav>'+body;modal.showModal()}
 function card(k,action='',cls=''){
  let s=stats(k),tag=action?'button':'div',label=k.t===2?'✦':s.cost+'/'+(k.t?s.block:s.power)
- return `<${tag} ${action} class="card t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${types[k.t]} &nbsp; ◆</footer></${tag}>`
+ return `<${tag} ${action} class="card t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${types[k.t]} &nbsp; ◆</footer></${tag}>`
 }
 const $=s=>document.querySelector(s)
 let page=0,draft=[],focusCol=0
@@ -43,12 +38,12 @@ function builder(){
 function confirmDeck(){if(draft.length!==30)return;decks[clan]=draft.slice();save();lobby()}
 function updateCount(){
  let n=draft.length
- $('#total').textContent=n+' / 30';$('#ok').disabled=n!==30
- $('#hint').textContent=n===30?'Deck completo. Retire uma carta para incluir outra.':n===31?'Retire uma carta.':n>30?'Retire '+(n-30)+' cartas.':'Escolha mais '+(30-n)+' • Clique para marcar ou desmarcar'
+ $('#total').textContent=n+' / 30';$('#ok').disabled=n!==30||draft.some(id=>cards[id].pending)
+ $('#hint').textContent=draft.some(id=>cards[id].pending)?'Retire as cartas em revisão ou restaure o deck padrão.':n===30?'Deck completo. Retire uma carta para incluir outra.':n===31?'Retire uma carta.':n>30?'Retire '+(n-30)+' cartas.':'Escolha mais '+(30-n)+' • Clique para marcar ou desmarcar'
  types.forEach((t,i)=>{let b=$('#cat'+i);b.classList.toggle('on',i===tab);b.querySelector('b').textContent=draft.filter(id=>cards[id].t===i).length})
 }
 function toggle(id){
- if(cards[id].pending)return
+ if(cards[id].pending&&!draft.includes(id))return
  if(draft.includes(id))draft.splice(draft.indexOf(id),1)
  else if(draft.length<30)draft.push(id)
  else{$('#hint').textContent='Limite de 30 cartas. Desmarque uma para trocar.';return}
@@ -76,10 +71,11 @@ function fill(){
 let tickId,deadline,lastBeep=0,audio,sound=true
 function stop(){clearTimeout(timer);clearInterval(tickId);deadline=0}
 function begin(){
- if(decks[clan].length!==30)return builder()
+ if(!testing&&(decks[clan].length!==30||decks[clan].some(id=>cards[id].pending)))return builder()
  stop();modal.close()
  try{audio??=new AudioContext();audio.resume()}catch{}
- g=duel(player(clan,decks[clan].map(i=>cards[i])),player(rival,preset(rival).map(i=>cards[i])),config)
+ g=testing?duel(...testPlayers(),config):duel(player(clan,decks[clan].map(i=>cards[i])),player(rival,preset(rival).map(i=>cards[i])),config)
+ if(testing&&cards[labId].t===1){g.active=1;g.blocked=[false,false,false]}
  messages=[];chatText='';step()
 }
 function bar(i){
@@ -90,7 +86,7 @@ function bar(i){
  <div class="vitals" id="life${i}">${emblem(p.c,hp,i)}<span class="value">${hp}</span><small>Pontos de<br>${life[p.c]}</small><div class="deltas"></div></div>
  <div class="locks">${locks.map((active,j)=>`<div class="lock ${active?'prohibited':''}" aria-label="${['Ataque','Defesa'][j]} ${active?'proibido':'livre'}"><div>${image('type'+j)}</div><span>Proibido<br>${j?'defender':'atacar'}</span></div>`).join('')}</div></div>`
 }
-function leave(){popup('Sair do duelo?','<p>Seu deck será mantido. A desistência fica registrada separadamente.</p><button onclick="if(!g.end)recordGame(1);lobby()">Sair da partida</button> <button onclick="modal.close()">Continuar</button>')}
+function leave(){if(testing)return leaveTest();popup('Sair do duelo?','<p>Seu deck será mantido. A desistência fica registrada separadamente.</p><button onclick="if(!g.end)recordGame(1);lobby()">Sair da partida</button> <button onclick="modal.close()">Continuar</button>')}
 function historyLog(){popup('Histórico',g.log.slice().reverse().map(t=>'<p>'+t+'</p>').join('')||'A partida começou.')}
 function pile(p){return `<div class="pile" title="Cartas restantes" style="--back:url(${art['back'+p.c]})"><b>${p.deck.length}</b></div>`}
 function selectCard(id){
@@ -111,8 +107,8 @@ function render(){
  <div class="middle"><div class="clock">${glass}<b id="seconds">—</b><div class="track"><i></i></div><small id="hold"></small></div>
  ${tableCards()}<div class="result" aria-live="polite">${summary()}</div></div>
  <div class="hand mine">${pile(p)}${p.hand.map(k=>card(k,'onclick="selectCard('+k.id+')"',(can&&list.includes(k)?'eligible ':'')+(k===selected?'on':''))).join('')}</div></div>
- <aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="begin()">Revanche</button><button onclick="lobby()">Clãs</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="move(null)">Passar</button>`:'<span>'+(list.length?'Vez do adversário':'Avançando…')+'</span>'}</div></aside></div>${bar(0)}
- <form class="chat" onsubmit="submitChat(event)"><button type="button" onclick="leave()">Sair</button><button type="button" onclick="rules()">Regras</button><button type="button" onclick="historyLog()">Histórico</button><button type="button" aria-label="Som do relógio" aria-pressed="${sound}" onclick="sound=!sound;this.textContent=sound?'Som ligado':'Sem som';this.setAttribute('aria-pressed',sound)">${sound?'Som ligado':'Sem som'}</button><button type="button" onclick="showChat()">Chat local</button><label><input id="msg" autocomplete="off" aria-label="Mensagem" maxlength="200" oninput="chatText=this.value" value="${esc(chatText)}" placeholder="Mensagem para o computador · respostas automáticas"></label><button type="submit">Enviar</button></form></section>`
+ <aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="begin()">Revanche</button><button onclick="lobby()">Voltar</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="move(null)">Passar</button>`:'<span>'+(list.length?'Vez do adversário':'Avançando…')+'</span>'}</div></aside></div>${bar(0)}
+ <form class="chat" onsubmit="submitChat(event)"><button type="button" onclick="leave()">${testing?'Voltar ao editor':'Sair'}</button><button type="button" onclick="rules()">Regras</button><button type="button" onclick="historyLog()">Histórico</button><button type="button" aria-label="Som do relógio" aria-pressed="${sound}" onclick="sound=!sound;this.textContent=sound?'Som ligado':'Sem som';this.setAttribute('aria-pressed',sound)">${sound?'Som ligado':'Sem som'}</button><button type="button" onclick="showChat()">Chat local</button><label><input id="msg" autocomplete="off" aria-label="Mensagem" maxlength="200" oninput="chatText=this.value" value="${esc(chatText)}" placeholder="Mensagem para o computador · respostas automáticas"></label><button type="submit">Enviar</button></form></section>`
  if(typing){$('#msg').focus({preventScroll:true});$('#msg').setSelectionRange(cursor,cursor)}
  if(activity)$('.cue').title=activity
  paintClock()
@@ -138,13 +134,13 @@ function finishPhase(k){
 }
 function outcome(){
  recordGame();modal.close()
- popup(g.end,`<p>${g.reason||''}</p><p>Turno ${g.turn} · Você ${Math.max(0,g.p[0].hp)} × ${Math.max(0,g.p[1].hp)} CPU</p><p>${g.saveError?'Falha ao salvar o histórico local.':''}</p><button class="primary" onclick="begin()">Revanche</button> <button onclick="lobby()">Trocar de clã</button>`)
+ popup(g.end,`<p>${g.reason||''}</p><p>Turno ${g.turn} · Você ${Math.max(0,g.p[0].hp)} × ${Math.max(0,g.p[1].hp)} CPU</p><p>${g.saveError?'Falha ao salvar o histórico local.':''}</p><button class="primary" onclick="begin()">Revanche</button> <button onclick="lobby()">${testing?"Voltar ao editor":"Trocar de clã"}</button>`)
 }
 function step(){
  stop()
  if(g.phase===3)resolve(g)
  let list=legal(g),cpu=actor(g)===1
- selected=(!cpu&&list[0])||g.played.filter(Boolean).at(-1)||g.p[0].hand[0]
+ selected=(!cpu&&testing&&list.find(k=>k.id===labId))||(!cpu&&list[0])||g.played.filter(Boolean).at(-1)||g.p[0].hand[0]
  if(g.phase===4){
  if(g.end)recordGame()
  if(g.reveal.length&&g.active===0)g.log.push('Mão revelada · '+g.reveal.map(k=>k.n).join(', '))

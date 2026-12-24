@@ -21,7 +21,7 @@ function summary(){
 function tableCards(){
  return '<div class="contest">'+g.played.map((k,j)=>{
  if(!k)return ''
- const who=(j===1?1-g.active:g.active)?'CPU':'Você'
+ const who=(j===1?1-g.active:g.active)?(net?'Rival':'CPU'):'Você'
  return `<div class="playedCard"><small>${who} · ${types[j]}</small>${card(k,'aria-label="Ver '+k.n+'" onclick="selectCard('+k.id+')"')}</div>`
  }).join('')+'</div>'
 }
@@ -56,12 +56,13 @@ function submitChat(e){
  e.preventDefault()
  const text=chatText.trim()
  if(!text)return
+ if(net)return sendText(text)
  messages.push(['Você',text])
  const reply=/\?|ajuda/i.test(text)?'Confira as regras no rodapé. O relógio continua correndo.':/boa|legal|valeu/i.test(text)?'Boa partida!':['Que a noite seja longa.','Que a fé me proteja.','O caldeirão já ferve.','Estou seguindo suas pistas.'][rival]
  messages.push(['CPU · automática',reply])
  chatText='';$('#msg').value='';showChat()
 }
-function showChat(){
+function showChat(){if(net)return onlineChat()
 
  popup('Chat local',`<small>Treino · Respostas automáticas do computador</small><div class="conversation">${messages.map(([from,text])=>'<p><b>'+from+'</b><br>'+esc(text)+'</p>').join('')||'<p>Escreva uma mensagem na barra inferior.</p>'}</div><button onclick="modal.close();document.querySelector(\'#msg\').focus()">Voltar à mesa</button>`)
  let d=$('.conversation');d.scrollTop=d.scrollHeight

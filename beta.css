@@ -1,0 +1,25 @@
+.lobby{max-width:1150px;padding:2vh 3vw 3vh}
+.lobby nav{border-bottom:1px solid #b584485c;padding:0 0 12px;margin-bottom:2vh;gap:8px}
+.lobby nav button,.under button,.mix button{font-size:15px;padding:.55em .85em}
+.mix{display:flex;align-items:center;gap:10px}.mix input{width:95px}
+.lobby h1{font-size:clamp(35px,5.8vh,68px);letter-spacing:-.025em;color:#ffefcc}.lobby h1 em{font-weight:400;color:#d5a75e}
+.lobby .orn{margin:1.5vh auto;color:var(--gold);text-transform:uppercase;letter-spacing:.18em;font:13px Lora;letter-spacing:.17em}
+.lobby .clans{margin:2.5vh auto}.lobby .clan>img:first-child{height:clamp(185px,32vh,345px)}
+.lobby .clan:not(.on)>img:first-child{filter:saturate(.72) brightness(.84)}
+.lobby .clan:hover>img:first-child{filter:none}
+.lobby .slab{padding:15px 21px;background:linear-gradient(100deg,#251912ed,#100c0be8),var(--felt)}
+.lobby .actions{margin:0;display:grid;grid-template-columns:repeat(3,1fr)}
+.lobby .actions button{padding:.86em .3em;min-width:0;font-weight:bold}
+.under{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;margin-top:14px}
+.lobby .heroLine{margin-bottom:13px;padding-bottom:12px}
+.lobby .heroLine button{padding:.48em .85em;font-size:16px}
+.lobby .heroLine small{display:none}
+.vs{display:flex;gap:22px;justify-content:center;align-items:center;text-align:center}
+.vs img{display:block;margin:0 auto 10px;width:clamp(84px,15vw,150px);aspect-ratio:1;border:1px solid var(--gold)}
+.vs div{max-width:40%;overflow-wrap:anywhere}.vs b{color:var(--gold)}
+#rooms{width:min(435px,76vw)}#rooms input,#rooms textarea,dialog textarea{width:100%;padding:12px;background:#110c08;color:#fce6c1;border:1px solid #865e33;font:16px Georgia;margin:8px 0}
+#rooms button{margin:6px 0}#rooms output{display:block;letter-spacing:.14em;color:var(--gold);font-size:24px}
+.guide img{width:40px;margin-right:12px;vertical-align:middle}
+#signal{color:#95df96;text-align:center;font-size:12px;display:block;letter-spacing:0}
+.totals{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:20px auto}.totals b{text-align:center}
+@media(max-width:680px){.lobby .actions{grid-template-columns:1fr}.lobby .clan>img:first-child{height:175px}.lobby .clan section{font-size:13px;padding:50px 9px 12px}.lobby .clans{gap:10px}.lobby nav{justify-content:center}.lobby nav small{display:none}.lobby .actions button{padding:10px}.lobby .slab{padding:12px}.under{gap:7px}.mix input{width:65px}}

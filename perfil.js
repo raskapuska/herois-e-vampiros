@@ -22,7 +22,7 @@ function scoreboard(){
  return `<div class="heroLine"><b>${esc(profile.name)}</b><span>${count('Vitória')} vitórias &nbsp; ◆ &nbsp; ${count('Derrota')} derrotas &nbsp; ◆ &nbsp; ${count('Empate')} empates</span><button onclick="showMatches()">Meu histórico</button></div>`
 }
 function createHero(){
- popup('Criar personagem',`<form onsubmit="registerHero(event)"><div class="row">${image('portrait'+clan,'mini')}<h3>${clans[clan]}</h3></div><p><label>Nome <input required maxlength="32" name="nickname" autocomplete="off" placeholder="Nome do personagem" autofocus></label></p><p>Um personagem por clã. O nome, o deck e os resultados contra o computador ficam neste navegador. Limpar os dados do site apaga o histórico.</p><p role="alert" id="error"></p><button class="primary">Salvar personagem</button></form>`)
+ popup('Criar personagem',`<form onsubmit="registerHero(event)"><div class="row">${image('portrait'+clan,'mini')}<h3>${clans[clan]}</h3></div><p><label>Nome <input required maxlength="32" name="nickname" autocomplete="off" placeholder="Nome do personagem" autofocus></label></p><p>Um personagem por clã. O nome, o deck e os resultados dos duelos ficam neste navegador. Limpar os dados do site apaga o histórico.</p><p role="alert" id="error"></p><button class="primary">Salvar personagem</button></form>`)
 }
 function registerHero(e){
  e.preventDefault()
@@ -40,10 +40,10 @@ function recordGame(reason=''){
  let result=reason?'Desistência':['Vitória','Derrota'].includes(g.end)?g.end:'Empate'
  let fresh=readProfiles(),who=fresh.list.find(x=>x.id===profile.id)
  if(!who)return
- who.matches.unshift({time:Date.now(),result,opponent:rival,hp:g.p.map(p=>Math.max(0,p.hp)),turn:g.turn,reason:reason?'':g.reason||''})
+ who.matches.unshift({online:!!net,time:Date.now(),result,opponent:rival,hp:g.p.map(p=>Math.max(0,p.hp)),turn:g.turn,reason:reason?'':g.reason||''})
  profile=who;accounts=fresh;g.recorded=true
  if(!storeProfiles())g.saveError=true
 }
 function showMatches(){
- popup(esc(profile.name)+' · '+clans[clan],'<small>Contra o computador · '+profile.matches.length+(profile.matches.length===1?' partida':' partidas')+'</small>'+(profile.matches.map(m=>`<p class="entry"><b>${m.result}</b> · ${clans[m.opponent]} · ${m.hp.join(' × ')}<br>${new Date(m.time).toLocaleString('pt-BR')} · Turno ${m.turn} ${esc(m.reason)}</p>`).join('')||'<p>Conclua uma partida para registrar o resultado.</p>'))
+ popup(esc(profile.name)+' · '+clans[clan],'<small>Neste navegador · '+profile.matches.length+(profile.matches.length===1?' partida':' partidas')+'</small>'+(profile.matches.map(m=>`<p class="entry"><b>${esc(m.result)}</b> · ${m.online?'Online':'Treino'} · ${clans[m.opponent]} · ${m.hp.join(' × ')}<br>${new Date(m.time).toLocaleString('pt-BR')} · Turno ${m.turn} ${esc(m.reason)}</p>`).join('')||'<p>Conclua uma partida para registrar o resultado.</p>'))
 }

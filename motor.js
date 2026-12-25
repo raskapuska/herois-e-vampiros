@@ -1,6 +1,6 @@
 const types=['Ataque','Defesa','Magia'],clans=['Vampiro','Padre','Bruxa','Caçador'],life=['Sangue','Fé','Magia','Caça']
 const number=(s,re)=>+(s.match(re)?.[1]||0)
-function stats(card){
+function manualStats(card){
  const d=card?.d||''
  return {cost:number(d,/^Sofra (\d+)/),power:number(d,/Cause (\d+)/)*(/duas vezes/.test(d)?2:1),block:number(d,/Ganhe (\d+) de bloqueio/),heal:number(d,/cure (\d+)/i),break:number(d,/perde (\d+) de bloqueio/),draw:number(d,/Compre (\d+)/),lock:/Não pode atacar no próximo turno/i.test(d)}
 }
@@ -8,7 +8,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(M
 function player(c,deck){return {c,hp:40,hand:[],deck:shuffle(deck),skip:0,silence:0,freeze:0,reduce:0,curse:false,dots:[]}}
 function draw(p,n){if(n>p.deck.length)p.empty=true;p.hand.push(...p.deck.splice(0,Math.max(0,n)))}
 function duel(a,b,config){
- if([a,b].some(p=>p.deck.length!==30))throw Error("Use exatamente 30 cartas")
+ if([a,b].some(p=>!valid21(p.c,p.deck.map(k=>k.id))))throw Error("Deck inválido para a Beta 2.1")
  const g={p:[a,b],turn:1,active:0,phase:0,played:[],log:[],config,end:'',reveal:[],last:null}
  for(const p of g.p)draw(p,config.size)
  start(g);return g
@@ -35,7 +35,9 @@ function start(g){
  if(g.p.every(x=>!x.dots.length&&!x.hand.some(k=>k.t!==1)&&(!x.deck.length||x.hand.length>=g.config.size)))g.end='Empate sem jogadas possíveis'
 }
 function legal(g){if(g.end||g.phase>2||g.blocked[g.phase]||g.phase===1&&!g.played[0])return []
- return g.p[actor(g)].hand.filter(k=>k.t===g.phase&&!k.pending)}
+ const p=g.p[actor(g)],a=g.played[0]?.spec
+ if(g.phase===2&&a?.power>=9)return []
+ return p.hand.filter(k=>k.t===g.phase&&!k.pending&&(!k.spec.rare||g.turn>=13)&&p.hp>k.spec.cost+(g.phase===2&&a?a.cost:0))}
 function play(g,k,reason){
  const list=legal(g),i=actor(g),p=g.p[i]
  if(g.end||g.phase>2||(k&&!list.includes(k)))return false
@@ -47,12 +49,14 @@ function play(g,k,reason){
 function calc(g){
  let [a,b,m]=g.played,[x,y,z]=[a,b,m].map(stats),p=g.p[g.active],q=g.p[1-g.active]
  let u=a?.d||'',v=b?.d||''
- if(g.turn===1&&/primeiro turno/.test(u)||/se o inimigo tiver/i.test(u)&&q.hp<number(u,/menos de (\d+)/))x.power=number(u,/, cause (\d+)/)
- if(q.hp<number(v,/menos de (\d+)/))y.block=number(v,/, ganhe (\d+)/)
+ if(x.bonus&&(x.first?g.turn===1:q.hp<x.threshold))x.power=x.bonus
+ if(y.extraBlock&&q.hp<y.threshold)y.block=y.extraBlock
  if(a)x.power=Math.max(0,x.power-p.reduce-number(v,/inimigas em (\d+)/))
- let block=Math.max(0,y.block-x.break-z.break),hit=x.power+z.power,stopped=Math.min(hit,block)
+ let block=Math.max(0,y.block-x.break-z.break),hit=Math.min(x.rare?12:9,x.power+z.power),stopped=Math.min(hit,block)
+ const counter=stopped&&y.reflect?1:0
+ const shield=Math.min(hit-stopped,g.turn===1?2:g.turn===3?1:0)
  if(/todo dano bloqueado/i.test(v))y.heal+=stopped
- return {hit,block,stopped,hurt:hit-stopped,self:x.cost+z.cost+(p.curse?x.power:0),heal:x.heal+z.heal,back:y.cost,restore:y.heal}
+ return {hit,attack:x.power,block,shield,counter,stopped:stopped+shield,hurt:hit-stopped-shield,self:counter+x.cost+z.cost+(p.curse?x.power:0),heal:x.heal+z.heal,back:y.cost,restore:y.heal}
 }
 function resolve(g){
  if(g.phase!==3||g.end)return
@@ -63,6 +67,7 @@ function resolve(g){
  g.played.forEach((k,i)=>{
  if(!k)return
  const who=i===1?q:p,target=i===1?p:q,d=k.d,s=stats(k)
+ if(s.penalty)who.silence=1
  if(s.lock)who.skip=Math.max(1,who.skip)
  draw(who,s.draw)
  if(/revela a mão/.test(d))g.reveal=target.hand.slice()
@@ -71,12 +76,19 @@ function resolve(g){
  if(/não pode jogar cartas de magia/i.test(d))target.silence=1
  if(/não pode jogar cartas nos próximos/i.test(d))target.freeze=number(d,/próximos (\d+)/)
  if(/sofre o dano da próxima/.test(d))target.curse=true
- if(/no início/.test(d))target.dots.push({dmg:number(d,/sofre (\d+)/),left:number(d,/próximos (\d+)/)||1})
+ if(s.dot)target.dots.push({dmg:s.dot,left:s.ticks})
  target.reduce+=number(d,/causa (\d+) a menos/)
  })
  g.last={...r,played:g.played.slice(),before,after:g.p.map(x=>Math.max(0,x.hp)),turn:g.turn}
  g.log.push('Dano '+r.hit+' − '+r.stopped+' bloqueado = '+r.hurt+' · Você '+g.last.after[0]+' / CPU '+g.last.after[1])
+ if(r.shield)g.log.push('Proteção inicial · '+r.shield)
+ if(r.counter)g.log.push('Contra-ataque · 1 de dano')
  g.phase=4;check(g)
+ g.idle=g.played.some(Boolean)?0:(g.idle||0)+1
+ if(g.idle>=4&&!g.end&&!g.p.some(x=>x.dots.length)){
+  for(const x of g.p)x.hand.shift()
+  g.idle=0;g.log.push('Quatro turnos sem jogadas · ambos descartam a primeira carta.')
+ }
 }
 function advance(g){if(g.phase!==4||g.end)return;g.turn++;g.active=1-g.active;g.reveal=[];start(g)}
 function bot(g){

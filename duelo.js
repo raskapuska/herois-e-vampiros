@@ -14,7 +14,7 @@ function emblem(c,hp,i){
  return `<svg class="relic ${hp<=5?'critical':''}" viewBox="0 0 80 80" aria-hidden="true"><defs>${brass}<linearGradient id="red${id}"><stop stop-color="#410019"/><stop offset=".32" stop-color="${pigment}"/><stop offset=".55" stop-color="${c===2?'#f9dcff':'#ff545b'}"/><stop offset="1" stop-color="#4b041f"/></linearGradient></defs>${content}</svg>`
 }
 function summary(){
- const r=calc(g),atk=g.played[0],magic=g.played[2],mg=stats(magic).power
+ const r=g.phase===4?g.last:calc(g),atk=g.played[0],magic=g.played[2],mg=r.hit-r.attack
  if(!atk&&!magic)return ''
  return `<div class="impact"><span>Ataque <b>${r.hit-mg}</b></span>${mg?'<span>Magia <b>+'+mg+'</b></span>':''}<span class="blue">Bloqueio <b>${r.stopped?'−'+r.stopped:'0'}</b></span><span class="red">Dano <b>${r.hurt}</b></span></div>`
 }

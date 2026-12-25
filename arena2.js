@@ -10,7 +10,16 @@ function storeProfiles(){
 }
 function loadCharacters(){
  if(profile)clan=profile.c
- for(let x of accounts.list)if(Array.isArray(x.deck))decks[x.c]=x.deck.slice()
+ let changed=false
+ for(let x of accounts.list)if(Array.isArray(x.deck)&&original21[x.c]){
+  if(!valid21(x.c,x.deck)){
+   x.deckBefore21??=x.deck.slice()
+   x.deck=migrate21(x.c,x.deck)
+   changed=true
+  }
+  decks[x.c]=x.deck.slice()
+ }
+ if(changed)storeProfiles()
 }
 function chooseClan(c){
  clan=c;profile=accounts.list.find(x=>x.c===c)
@@ -71,12 +80,15 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#song'))soundt
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar',`<div class="guide"><p>Escolha 30 cartas. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.1',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
  <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque.</p>
  <p><b>20 segundos por decisão.</b> O relógio recomeça em cada fase. Sem carta válida ou com o tempo esgotado, você passa.</p>
- <p>Some ataque e magia e desconte o bloqueio. Com 6 de ataque e 5 bloqueados, o rival perde 1. Autodano ignora bloqueio. A cura vai até 40.</p>
+ <p>O dano direto combinado é limitado a 9 antes do bloqueio. Ataques de 9 custam 7 e impedem magia no mesmo turno. Você precisa ter mais vida que o custo total.</p>
+ <p>Uma lendária por deck, opcional. A partir do turno 13, pague 8 para causar 12, sem magia. Defesas com contra-ataque devolvem 1 ao bloquear. Magias cobram vida ou impedem magia no seu próximo turno.</p>
+ <p>Quem joga em segundo recebe 2 de proteção no turno 1 e 1 no turno 3, após o bloqueio. Após quatro turnos inteiros sem cartas jogadas e sem dano contínuo pendente, ambos descartam a primeira carta.</p>
+ <p>Desconte o bloqueio do dano direto. Com 6 de ataque e 5 bloqueados, o rival perde 1. Autodano ignora bloqueio. A cura vai até 40.</p>
  <p>Depois, invertem-se os papéis e as mãos são repostas até 5. Sem mana ou descarte voluntário. Observe os ícones de impedimento.</p>
  <p>Perde quem chega a zero ou precisa comprar sem cartas no deck. Se os dois caírem juntos ou não houver mais jogadas, há empate.</p></div>`)
 }
@@ -112,7 +124,7 @@ function outcome(){
  popup(esc(g.end),`<p>${esc(g.reason||'')} · Turno ${g.turn}</p><div class="totals"><span></span><b>Você</b><b>Rival</b>${['Vida final','Dano direto causado','Bloqueado','Cartas jogadas','Dano direto recebido'].map((n,j)=>'<span>'+n+'</span>'+g.p.map((p,i)=>'<b>'+(j===4?t[1-i][0]:j?t[i][j-1]:Math.max(0,p.hp))+'</b>').join('')).join('')}</div><p id="vote">${net?.vote?'O adversário pediu revanche.':''}</p>${g.interrupted?'':'<button class="primary" onclick="again()">Revanche</button>'} <button onclick="lobby()">Voltar ao menu</button>`)
 }
 function deckOK(c,ids){
- return Number.isInteger(c)&&c>=0&&c<4&&Array.isArray(ids)&&ids.length===30&&new Set(ids).size===30&&ids.every(i=>Number.isInteger(i)&&cards[i]?.c===c&&!cards[i].pending)
+ return valid21(c,ids)
 }
 function disconnect(){
  let n=net;net=null
@@ -187,7 +199,7 @@ function ready(n){
  let el=$('#signal');if(el){el.style.color=lag>9000?'orange':'#95df96';el.textContent=lag>9000?'● Instável':'● Online'}
  send({t:'ping'})
  },3500)
- send({t:'hello',version:70,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
+ send({t:'hello',version:210,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
 }
 function startOnline(){
  let n=net
@@ -207,7 +219,7 @@ function receive(m){
  n.seen=Date.now()
  if(m.t==='ping')return
  if(m.t==='hello'&&!g&&!n.ids){
-  if(m.version!==70||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
+  if(m.version!==210||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
   n.other=String(m.name).slice(0,32);n.ids=m.ids;rival=m.c
   invite='';if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
   if(n.host)startOnline()
@@ -380,16 +392,20 @@ document.documentElement.style.setProperty('--felt','url('+art.mesa+')')
 let clan=0,rival=1,config={size:5,skip:false},g=null,selected,tab=0,query='',timer,only=false
 const pool=c=>cards.filter(k=>k.c===c&&!k.pending)
 function preset(c){return fixedDecks[c].slice()}
-let decks=clans.map((_,i)=>{try{let a=JSON.parse(localStorage.getItem('hv-1-'+i));if(Array.isArray(a))return a.filter(id=>cards[id]?.c===i)}catch{}return preset(i)})
-function save(){if(profile){profile.deck=decks[clan].slice();storeProfiles()}if(storageKey==='hv-personagens-v1')try{localStorage.setItem('hv-1-'+clan,JSON.stringify(decks[clan]))}catch{}}
+let decks=clans.map((_,i)=>{try{let a=JSON.parse(localStorage.getItem('hv-1-'+i));if(Array.isArray(a))return migrate21(i,a)}catch{}return preset(i)})
+function save(){if(profile){profile.deck=decks[clan].slice();storeProfiles()}if(storageKey==='hv-personagens-v1')try{
+ const old=localStorage.getItem('hv-1-'+clan)
+ if(old&&!localStorage.getItem('hv-before21-'+clan))localStorage.setItem('hv-before21-'+clan,old)
+ savedDecks[clan]=decks[clan].slice()
+ localStorage.setItem('hv-1-'+clan,JSON.stringify(decks[clan]))}catch{}}
 const image=(key,cls='')=>'<img alt="" class="'+cls+'" src="'+art[key]+'">'
 function lobby(){if(testing)return leaveTest()
  stop();disconnect();g=null;modal.close();menu()
 }
 function popup(title,body){modal.innerHTML='<nav><h2>'+title+'</h2><button aria-label="Fechar" onclick="modal.close()">×</button></nav>'+body;modal.showModal()}
 function card(k,action='',cls=''){
- let s=stats(k),tag=action?'button':'div',label=k.t===2?'✦':s.cost+'/'+(k.t?s.block:s.power)
- return `<${tag} ${action} class="card t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${types[k.t]} &nbsp; ◆</footer></${tag}>`
+ let s=stats(k),tag=action?'button':'div',label=k.t===2?(s.cost?s.cost+' / ✦':'✦'):s.cost+'/'+(k.t?s.block:s.power)
+ return `<${tag} ${action} class="card ${s.rare?"legend21":""} t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${s.rare?'Lendária':types[k.t]} &nbsp; ◆</footer></${tag}>`
 }
 const $=s=>document.querySelector(s)
 let page=0,draft=[],focusCol=0
@@ -405,18 +421,21 @@ function builder(){
  <nav class="foot"><button onclick="lobby()">Cancelar</button><button onclick="draft=[];only=false;document.querySelector('.tools input[type=checkbox]').checked=false;page=0;fill()">Desmarcar todas</button><button onclick="draft=preset(clan);page=0;fill()">Restaurar padrão</button><button class="primary push" id="ok" onclick="confirmDeck()">Confirmar deck</button></nav></section>`
  fill()
 }
-function confirmDeck(){if(draft.length!==30)return;decks[clan]=draft.slice();save();lobby()}
+function confirmDeck(){if(!valid21(clan,draft))return;decks[clan]=draft.slice();save();lobby()}
 function updateCount(){
  let n=draft.length
- $('#total').textContent=n+' / 30';$('#ok').disabled=n!==30||draft.some(id=>cards[id].pending)
- $('#hint').textContent=draft.some(id=>cards[id].pending)?'Retire as cartas em revisão ou restaure o deck padrão.':n===30?'Deck completo. Retire uma carta para incluir outra.':n===31?'Retire uma carta.':n>30?'Retire '+(n-30)+' cartas.':'Escolha mais '+(30-n)+' • Clique para marcar ou desmarcar'
- types.forEach((t,i)=>{let b=$('#cat'+i);b.classList.toggle('on',i===tab);b.querySelector('b').textContent=draft.filter(id=>cards[id].t===i).length})
+ const ok=valid21(clan,draft),counts=count21(draft)
+ $('#total').textContent=n+' / 35';$('#ok').disabled=!ok
+ const adjust=types.flatMap((t,i)=>counts[i]<limits21[i][0]?[t+' +'+(limits21[i][0]-counts[i])]:counts[i]>limits21[i][1]?[t+' −'+(counts[i]-limits21[i][1])]:[])
+ $('#hint').textContent=ok?'Deck completo · clique para trocar cartas':(n<35?'Faltam '+(35-n)+' cartas':'Ajuste a composição')+(adjust.length?' · '+adjust.join(' · '):'')
+ types.forEach((t,i)=>{let b=$('#cat'+i);b.classList.toggle('on',i===tab);b.querySelector('b').textContent=counts[i]+' ('+limits21[i].join('–')+')'})
 }
 function toggle(id){
  if(cards[id].pending&&!draft.includes(id))return
  if(draft.includes(id))draft.splice(draft.indexOf(id),1)
- else if(draft.length<30)draft.push(id)
- else{$('#hint').textContent='Limite de 30 cartas. Desmarque uma para trocar.';return}
+ else if(count21(draft)[cards[id].t]>=limits21[cards[id].t][1]){$('#hint').textContent='Máximo de '+limits21[tab][1]+' cartas de '+types[tab]+'. Retire uma para trocar.';return}
+ else if(draft.length<35)draft.push(id)
+ else{$('#hint').textContent='Limite de 35 cartas. Desmarque uma para trocar.';return}
  if(only)return fill()
  let b=$('#pick'+id);b.classList.toggle('chosen',draft.includes(id));b.setAttribute('aria-pressed',draft.includes(id));updateCount()
 }
@@ -441,7 +460,7 @@ function fill(){
 let tickId,deadline,lastBeep=0,audio,sound=!muted
 function stop(){clearTimeout(timer);clearInterval(tickId);deadline=0}
 function begin(){
- if(!testing&&(decks[clan].length!==30||decks[clan].some(id=>cards[id].pending)))return builder()
+ if(!testing&&!valid21(clan,decks[clan]))return builder()
  stop();modal.close();if(!testing)rival=roll(4);soundtrack()
  try{audio??=new AudioContext();audio.resume()}catch{}
  g=testing?duel(...testPlayers(),config):duel(player(clan,decks[clan].map(i=>cards[i])),player(rival,preset(rival).map(i=>cards[i])),config)
@@ -489,7 +508,7 @@ function paintClock(){
  $('#seconds').textContent=deadline?s+'s':'—'
  $('.clock').className='clock '+(deadline&&s<=5?'urgent':deadline&&s<=10?'warn':'')
  $('.track i').style.width=(deadline?ms/200:0)+'%'
- $('#hold').textContent=deadline?types[g.phase]:''
+ $('#hold').textContent='T'+g.turn+(deadline?' · '+types[g.phase]:'')
  if(s>0&&s<=5&&s!==lastBeep&&actor(g)===0&&audio&&sound){
  lastBeep=s
  try{let osc=audio.createOscillator(),gain=audio.createGain();osc.connect(gain);gain.connect(audio.destination);osc.frequency.value=540;gain.gain.value=.04;gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.15);osc.start();osc.stop(audio.currentTime+.16)}catch{}
@@ -605,9 +624,13 @@ function heroHV(){
  const m=profile.matches,stat=s=>m.filter(a=>a.result===s).length
  popup('Meu personagem',`<div class="row">${image('portrait'+clan,'mini')}<b>${esc(profile.name)}</b> · ${clans[clan]}</div>
  <p>${m.length} batalhas · ${stat('Vitória')} vitórias · ${stat('Derrota')} derrotas · ${stat('Empate')} empates · ${stat('Desistência')} desistências</p>
+ ${profile.deckBefore21?'<p>Deck adaptado à Beta 2.1. <button onclick="previous21()">Ver seleção anterior</button></p>':''}
  <p>Deck · ${types.map((t,i)=>t+' '+decks[clan].filter(id=>cards[id].t===i).length).join(' · ')}</p>
  ${profile.created?'<p>Desde '+new Date(profile.created).toLocaleDateString('pt-BR')+'</p>':''}
  <div class="row"><button onclick="showMatches()">Histórico</button><button onclick="switchHV()">Trocar personagem</button></div>`)
+}
+function previous21(){
+ popup('Seleção anterior',profile.deckBefore21.filter(i=>cards[i]).map(i=>'<p>'+esc(cards[i].n)+(decks[clan].includes(i)?'':' · fora do deck atual')+'</p>').join(''))
 }
 function archiveHV(){
  app.innerHTML=`<section class="book"><nav><h2>Biblioteca de cartas</h2><button onclick="lobby()">Voltar ao salão</button></nav>

@@ -59,16 +59,45 @@ function showMatches(){
 
 let net=null, invite=location.hash.slice(1).toUpperCase()
 const devBuild=typeof editor==='function'
-const music=new Audio('menu.mp3?v=74')
+const themes22=[
+ ['vampiro','Conde Órgão',.74],
+ ['padre','Sinos da Sacristia',1],
+ ['bruxa','Transe do Pântano',.45],
+ ['cacador','A Caçada Selvagem',.56]
+]
+const hallMusic=new Audio('menu.mp3?v=74')
+let music=hallMusic,theme22=-1
+function changeTheme22(c){
+ if(theme22===c)return
+ music.pause()
+ theme22=c
+ music=c===-1?hallMusic:new Audio('deck-'+themes22[c][0]+'.mp3')
+ music.loop=true
+ if(c!==-1){
+  const current=music
+  current.onerror=()=>{
+   if(current!==music)return
+   changeTheme22(-1)
+   const label=document.querySelector('.track22')
+   if(label)label.textContent='Trilha do salão'
+   soundtrack()
+  }
+ }
+ mix()
+}
 music.loop=true
 function roll(n){return crypto.getRandomValues(new Uint32Array(1))[0]%n}
 let volume=0.52,muted=false
 try{volume=Number(localStorage.getItem('hv-vol')??.52);muted=localStorage.getItem('hv-mute')==='1'}catch{}
 function mix(){
- music.volume=volume*(typeof g!=='undefined'&&g?0.48:1);music.muted=muted
+ music.volume=Math.max(0,Math.min(1,volume))*(theme22<0?1:themes22[theme22][2])*(typeof g!=='undefined'&&g?0.48:1);music.muted=muted
  try{localStorage.setItem('hv-vol',volume);localStorage.setItem('hv-mute',+muted)}catch{}
  if($('#song')){
  let el=$('#song'),label=muted||music.paused?'Ativar música':'Silenciar'
+ if(el.classList&&el.classList.contains?.('sound22')){
+ el.setAttribute('aria-pressed',String(!muted&&!music.paused))
+ el.querySelector('span').textContent=muted||music.paused?'Ativar':'Silenciar'
+}
  el.setAttribute('aria-label',label);el.title=label;el.classList.toggle('quiet',muted||music.paused)
 }
 }
@@ -76,11 +105,11 @@ function soundtrack(){
  if(muted)return
  music.play().then(mix).catch(mix)
 }
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#song'))soundtrack()})
+document.addEventListener('pointerdown',e=>{if(music.paused&&!e.target.closest('#song'))soundtrack()})
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar · Beta 2.1',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.2',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
  <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque.</p>
@@ -100,6 +129,7 @@ function recentGames(){
  popup('Partidas recentes','<small>Neste navegador</small>'+ (a.map(x=>'<p>'+esc(x)+'</p>').join('')||'<p>Conclua um duelo para ver o resultado aqui.</p>'))
 }
 function present(first){
+ changeTheme22(-1)
  stop();sound=!muted;mix();soundtrack();g.active=first;g.total=[[0,0,0],[0,0,0]]
  const pair=[profile?.name||'Você',net?.other||'Computador']
  popup('Duelo',`<div class="vs">${g.p.map((p,i)=>`<div>${image('portrait'+p.c)}<b>${clans[p.c]}</b><br>${esc(pair[i])}</div>`).join('<b>×</b>')}</div><p style="text-align:center">${first?esc(pair[1])+' começa':'Você começa'} · 40 × 40</p>`)
@@ -410,16 +440,40 @@ function card(k,action='',cls=''){
 const $=s=>document.querySelector(s)
 let page=0,draft=[],focusCol=0
 const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+function toggleMotion22(){
+ motionHV=!motionHV
+ putHV('hv-motion',motionHV?'yes':'no')
+ const v=$('.ambience22 video'),button=$('#motion22')
+ if(!v||!button)return
+ if(motionHV){if(!v.getAttribute('src'))v.src=v.dataset.movie;v.play().catch(()=>{})}else v.pause()
+ button.setAttribute('aria-pressed',String(motionHV))
+ button.title=motionHV?'Pausar cenário':'Animar cenário'
+ button.setAttribute('aria-label',button.title)
+}
 function builder(){
+ const [name,title]=themes22[clan]
+ const base='deck-'+name
  draft=decks[clan].slice();tab=page=0;only=false;query=''
- app.innerHTML=`<section class="book"><nav><div class="row">${image('portrait'+clan,'mini')}<div><small>Heróis e Vampiros</small><h2>Deck do ${clans[clan]}</h2></div></div><div class="count"><small>Cartas selecionadas</small><b id="total"></b></div></nav>
+ app.innerHTML=`<div class="room22 ${name}">
+ <div class="ambience22" aria-hidden="true" style="background-image:url(${base}.jpg)"><video muted playsinline loop poster="${base}.jpg" data-movie="${base}.mp4"></video></div>
+ <section class="book deck22"><nav class="head22"><div class="row">${image('portrait'+clan,'mini')}<div><small>Heróis e Vampiros</small><h2>Deck ${clan===2?'da':'do'} ${clans[clan]}</h2></div></div>
+ <div class="music22"><div class="track22">${title}</div>
+ <div class="control22"><button class="sound22" type="button" id="song" onclick="soundHV()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="waves22" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off22" d="m16 9 6 6m0-6-6 6"/></svg><span>Som</span></button>
+ <input type="range" title="Volume da trilha" aria-label="Volume da trilha" min="0" max="1" step=".01" value="${volume}" oninput="volume=+this.value;muted=volume===0;mix();soundtrack()">
+ <button id="motion22" type="button" aria-pressed="${motionHV}" aria-label="${motionHV?'Pausar cenário':'Animar cenário'}" title="${motionHV?'Pausar cenário':'Animar cenário'}" onclick="toggleMotion22()"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause22" d="M8 5v14M16 5v14"/><path class="play22" d="M6 4v16l13-8Z" fill="currentColor"/></svg></button></div></div>
+ <div class="count"><small>Cartas selecionadas</small><b id="total"></b></div></nav>
  <div class="tools"><div class="categories">${types.map((t,i)=>`<button id="cat${i}" onclick="tab=${i};page=0;fill()">${image('type'+i)}${t} <b></b></button>`).join('')}</div>
  <input type="search" placeholder="Buscar carta" aria-label="Buscar carta" oninput="query=this.value;page=0;fill()"><label><input type="checkbox" onchange="only=this.checked;page=0;fill()">No deck</label></div>
  <div class="row note"><span id="hint" role="status"></span><span class="push" id="range"></span></div>
  <div class="stacks"></div>
  <nav class="pages"><button id="prev" onclick="page--;fill()">‹ Anterior</button><b id="pg"></b><button id="after" onclick="page++;fill()">Próxima ›</button></nav>
- <nav class="foot"><button onclick="lobby()">Cancelar</button><button onclick="draft=[];only=false;document.querySelector('.tools input[type=checkbox]').checked=false;page=0;fill()">Desmarcar todas</button><button onclick="draft=preset(clan);page=0;fill()">Restaurar padrão</button><button class="primary push" id="ok" onclick="confirmDeck()">Confirmar deck</button></nav></section>`
+ <nav class="foot"><button onclick="lobby()">Cancelar</button><button onclick="draft=[];only=false;document.querySelector('.tools input[type=checkbox]').checked=false;page=0;fill()">Desmarcar todas</button><button onclick="draft=preset(clan);page=0;fill()">Restaurar padrão</button><button class="primary push" id="ok" onclick="confirmDeck()">Confirmar deck</button></nav></section></div>`
  fill()
+ changeTheme22(clan)
+ const v=$('.ambience22 video')
+ v.muted=true
+ if(motionHV){v.src=v.dataset.movie;v.play().catch(()=>{})}
+ mix();soundtrack()
 }
 function confirmDeck(){if(!valid21(clan,draft))return;decks[clan]=draft.slice();save();lobby()}
 function updateCount(){
@@ -642,7 +696,11 @@ function listHV(n=0){
 }
 function inspectHV(id){popup(esc(cards[id].n),'<div class="bigHV">'+card(cards[id])+'</div>')}
 const zone=(label,fn,x,y,w,h,inside='',style='')=>`<button type="button" class="zone ${style}" aria-label="${label}" title="${label}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" onclick="${fn}">${inside||'<span>'+label+'</span>'}</button>`
-function soundHV(){muted=!(muted||music.paused);mix();soundtrack()}
+function soundHV(){
+ muted=!(muted||music.paused)
+ if(!muted&&volume===0){volume=.52;const slider=$('.control22 input');if(slider)slider.value=volume}
+ mix();soundtrack()
+}
 function musicHV(){return '<button type="button" id="song" class="zone tune" onclick="soundHV()"><span>Música</span></button>'}
 function loginHV(){
  return `<form class="gate" onsubmit="authHV(event,'login')">
@@ -667,6 +725,7 @@ function hallHV(){
  return `<button class="badgeHV" onclick="switchHV()" title="Trocar personagem">${image('portrait'+clan)}<span><strong>${esc(profile.name)}</strong><i>${clans[clan]}</i></span> ▾</button><div class="linksHV">${navs.map(([name,fn,y])=>zone(name,fn,6.3,y,18.5,5.1)).join('')}</div>`
 }
 function menu(){
+ changeTheme22(-1)
  const login=screenHV==='login',picks=screenHV==='choose',n=login?1:picks?3:2
  const join=/^[A-F0-9]{32}$/.test(invite)
  app.innerHTML=`<section class="scene s${n}" style="--still:url(hv${n}.jpg)">

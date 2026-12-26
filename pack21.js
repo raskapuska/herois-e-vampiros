@@ -1,6 +1,6 @@
 // Beta 2.3. Arte é só a ilustração. Nunca carregar atributos de uma imagem.
 // O catálogo do manual 1 é convertido uma vez, após todas as revisões.
-const limits21=[[15,18],[9,11],[6,10]]
+const suggested233=[[15,18],[9,11],[6,10]]
 const legends21=[478,32,77,193]
 const guards23=[326,414,101,217],spells23=[389,469,156,276]
 const names23=['Manto da Eternidade','Intervenção Divina','Pacto das Sombras','Fortaleza Selvagem','Eclipse de Sangue','Juízo Final','Ritual Proibido','A Grande Caçada']
@@ -84,7 +84,7 @@ const count21=ids=>types.map((_,t)=>ids.filter(i=>cards[i].t===t).length)
 function valid21(c,ids){
  return Number.isInteger(c)&&c>=0&&c<4&&Array.isArray(ids)&&ids.length===35&&new Set(ids).size===35&&
  ids.every(i=>Number.isInteger(i)&&cards[i]?.c===c&&!cards[i].pending)&&
- types.every((_,t)=>ids.filter(i=>cards[i].t===t&&cards[i].spec.rare).length<=1)&&count21(ids).every((n,t)=>n>=limits21[t][0]&&n<=limits21[t][1])
+ types.every((_,t)=>ids.filter(i=>cards[i].t===t&&cards[i].spec.rare).length<=1)
 }
 const additions21=[[280,286,288,365,368],[0,4,5,445,448],[40,66,68,127,132],[160,162,164,252,255]]
 fixedDecks.forEach((d,c)=>d.push(...additions21[c]))
@@ -93,14 +93,5 @@ function migrate21(c,ids){
  if(ids.length===30&&original21[c].every(i=>ids.includes(i)))return fixedDecks[c].slice()
  const old=[...new Set(ids)].filter(i=>Number.isInteger(i)&&cards[i]?.c===c&&!cards[i].pending)
  const all=[...new Set([...old,...fixedDecks[c],...cards.filter(k=>k.c===c&&!k.pending).map(k=>k.id)])]
- const keep=[],n=[0,0,0]
- for(const i of all){
-  const t=cards[i].t
-  if(n[t]>=limits21[t][1])continue
-  n[t]++
-  if(n.reduce((sum,x,j)=>sum+Math.max(x,limits21[j][0]),0)>35){n[t]--;continue}
-  keep.push(i)
-  if(keep.length===35)break
- }
- return keep
+ return all.slice(0,35)
 }

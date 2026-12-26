@@ -30,8 +30,25 @@ function scoreboard(){
  const count=t=>profile.matches.filter(m=>m.result===t).length
  return `<div class="heroLine"><b>${esc(profile.name)}</b><span>${count('Vitória')} vitórias &nbsp; ◆ &nbsp; ${count('Derrota')} derrotas &nbsp; ◆ &nbsp; ${count('Empate')} empates</span><button onclick="showMatches()">Meu histórico</button></div>`
 }
+const alternatives233=['Vampira','Freira','Bruxo','Caçadora']
+const preview233=[false,false,false,false]
+function alt233(c){return accounts.list.find(x=>x.c===c)?.alt??preview233[c]}
+function role233(c,alt=alt233(c)){return alt?alternatives233[c]:clans[c]}
+function face233(c,alt=alt233(c)){return (alt?'alternate':'portrait')+c}
+function change233(c){
+ const next=!alt233(c),hero=accounts.list.find(x=>x.c===c)
+ if(hero){
+  const fresh=readProfiles(),saved=fresh.list.find(x=>x.id===hero.id)
+  if(!saved)return popup('Personagem indisponível','<p>Reabra a seleção de personagens.</p>')
+  saved.alt=next
+  try{localStorage.setItem(storageKey,JSON.stringify(fresh))}catch{return popup('Avatar','<p>Não foi possível salvar o avatar neste navegador.</p>')}
+  hero.alt=next
+ }else preview233[c]=next
+ menu()
+ document.querySelector('#swap'+c)?.focus({preventScroll:true})
+}
 function createHero(){
- popup('Criar personagem',`<form onsubmit="registerHero(event)"><div class="row">${image('portrait'+clan,'mini')}<h3>${clans[clan]}</h3></div><p><label>Nome <input required maxlength="32" name="nickname" autocomplete="off" placeholder="Nome do personagem" autofocus></label></p><p>Um personagem por clã. O nome, o deck e os resultados dos duelos ficam neste navegador. Limpar os dados do site apaga o histórico.</p><p role="alert" id="error"></p><button class="primary">Salvar personagem</button></form>`)
+ popup('Criar personagem',`<form onsubmit="registerHero(event)"><div class="row">${image(face233(clan),'mini')}<h3>${role233(clan)}</h3></div><p><label>Nome <input required maxlength="32" name="nickname" autocomplete="off" placeholder="Nome do personagem" autofocus></label></p><p>Um personagem por clã. O nome, o deck e os resultados dos duelos ficam neste navegador. Limpar os dados do site apaga o histórico.</p><p role="alert" id="error"></p><button class="primary">Salvar personagem</button></form>`)
 }
 function registerHero(e){
  e.preventDefault()
@@ -39,7 +56,7 @@ function registerHero(e){
  if(!name){$('#error').textContent='Informe um nome.';return}
  let fresh=readProfiles()
  if(fresh.list.some(x=>x.c===clan)){accounts=fresh;loadCharacters();chooseClan(clan);return}
- let hero={created:Date.now(),id:crypto.randomUUID(),name,c:clan,deck:decks[clan].slice(),matches:[]}
+ let hero={created:Date.now(),id:crypto.randomUUID(),name,c:clan,alt:alt233(clan),deck:decks[clan].slice(),matches:[]}
  accounts={list:[...fresh.list,hero],last:hero.id}
  if(!storeProfiles()){accounts=fresh;$('#error').textContent='Armazenamento indisponível. Permita dados locais para salvar.';return}
  profile=hero;screenHV='hall';lobby()
@@ -109,10 +126,10 @@ document.addEventListener('pointerdown',e=>{if(music.paused&&!e.target.closest('
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar · Beta 2.3.2',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.3.3',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. A composição é livre, inclusive 35 cartas do mesmo tipo. Para começar, sugerimos 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
- <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque. O mostrador indica custo em vida e dano total previsto. Ele soma os turnos de dano contínuo. Zero à direita indica uma magia sem dano fixo. Confira as penalidades no texto.</p>
+ <p>${image('type2')}<b>3. Magia</b> · O jogador ativo pode usar magia mesmo sem atacar ou se o rival não puder defender. O mostrador indica custo em vida e dano total previsto. Ele soma os turnos de dano contínuo. Zero à direita indica uma magia sem dano fixo. Confira as penalidades no texto.</p>
  <p><b>25 segundos por decisão.</b> O relógio recomeça em cada fase. Sem carta válida ou com o tempo esgotado, você passa.</p>
  <p>O dano direto combinado é limitado a 9 antes do bloqueio. Ataques de 9 custam 7 e impedem magia no mesmo turno. Você precisa ter mais vida que o custo total.</p>
  <p>Até três lendárias, uma por tipo. A partir do turno 9, a defesa lendária bloqueia 8. No turno 11, a magia lendária fica disponível se você passar o ataque. No turno 13, o ataque lendário custa 8 e causa 12, sem magia.</p>
@@ -134,7 +151,7 @@ function present(first){
  changeTheme22(-1)
  stop();sound=!muted;mix();soundtrack();g.active=first;g.total=[[0,0,0],[0,0,0]]
  const pair=[profile?.name||'Você',net?.other||'Computador']
- popup('Duelo',`<div class="vs">${g.p.map((p,i)=>`<div>${image('portrait'+p.c)}<b>${clans[p.c]}</b><br>${esc(pair[i])}</div>`).join('<b>×</b>')}</div><p style="text-align:center">${first?esc(pair[1])+' começa':'Você começa'} · 40 × 40</p>`)
+ popup('Duelo',`<div class="vs">${g.p.map((p,i)=>`<div>${image(face233(p.c,i?!!net?.alt:!!profile?.alt))}<b>${role233(p.c,i?!!net?.alt:!!profile?.alt)}</b><br>${esc(pair[i])}</div>`).join('<b>×</b>')}</div><p style="text-align:center">${first?esc(pair[1])+' começa':'Você começa'} · 40 × 40</p>`)
  if(net)net.intro=true;timer=setTimeout(()=>{modal.close();if(net)net.intro=false;step()},2600)
 }
 function tally(){
@@ -276,7 +293,7 @@ function ready(n){
  send({t:'ping',at:performance.now()})
  },3000)
  n.retry=setInterval(()=>retry23(n),1250)
- send({t:'hello',version:230,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
+ send({t:'hello',version:233,alt:profile?.alt===true,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
 }
 function startOnline(){
  let n=net
@@ -297,8 +314,8 @@ function receive(m){
  n.seen=Date.now()
  if(sync23(m,n))return
  if(m.t==='hello'&&!g&&!n.ids){
-  if(m.version!==230||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
-  n.other=String(m.name).slice(0,32);n.ids=m.ids;rival=m.c
+  if(m.version!==233||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
+  n.alt=m.alt===true;n.other=String(m.name).slice(0,32);n.ids=m.ids;rival=m.c
   invite='';if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
   if(n.host)startOnline()
   return
@@ -348,6 +365,7 @@ function applyMove(id,late){
 }
 function onlinePhase(){
  stop()
+ prepareDecision233(g)
  if(g.phase===3){resolve(g);tally()}
  const list=legal(g)
  selected=(actor(g)===0&&list[0])||g.played.filter(Boolean).at(-1)||g.p[0].hand[0]
@@ -369,8 +387,9 @@ function onlinePhase(){
   const seq=net.seq;net.inbox.delete(seq);receive(next)
   if(!net||net.seq!==seq)return
  }
- if(!list.length){if(net.host)timer=setTimeout(()=>commitMove(null),skipDelay23());return}
- tickId=setInterval(()=>{if(net?.waitReady){
+ if(!list.length){if(net.host)autoPass233();return}
+ const epoch=decisionEpoch
+ tickId=setInterval(()=>{if(epoch!==decisionEpoch)return;if(net?.waitReady){
   if(performance.now()>=net.syncUntil){net.waitReady=false;deadline=performance.now()+decision23;signal23()}
   return
  }if(net?.host&&performance.now()>=deadline)commitMove(null);else paintClock()},100)
@@ -444,7 +463,7 @@ async function relay(host,matchCode){
 // A fila só anuncia identificadores temporários e chaves públicas.
 // O segredo do duelo não passa pelo canal de descoberta.
 async function matchmake(){
- const n=newNet(false),id=crypto.randomUUID(),topic='hvbeta/queue/230',algo={name:'ECDH',namedCurve:'P-256'}
+ const n=newNet(false),id=crypto.randomUUID(),topic='hvbeta/queue/233',algo={name:'ECDH',namedCurve:'P-256'}
  box('<p>Buscando adversário…</p>')
  try{
  const keys=await crypto.subtle.generateKey(algo,true,['deriveBits'])
@@ -528,7 +547,7 @@ function builder(){
  draft=decks[clan].slice();tab=page=0;only=false;query=''
  app.innerHTML=`<div class="room22 ${name}">
  <div class="ambience22" aria-hidden="true" style="background-image:url(${base}.jpg)"><video muted playsinline loop poster="${base}.jpg" data-movie="${base}.mp4"></video></div>
- <section class="book deck22"><nav class="head22"><div class="row">${image('portrait'+clan,'mini')}<div><small>Heróis e Vampiros</small><h2>Deck ${clan===2?'da':'do'} ${clans[clan]}</h2></div></div>
+ <section class="book deck22"><nav class="head22"><div class="row">${image(face233(clan),'mini')}<div><small>Heróis e Vampiros</small><h2>Deck ${(clan===2)!==!!alt233(clan)?'da':'do'} ${role233(clan)}</h2></div></div>
  <div class="music22"><div class="track22">${title}</div>
  <div class="control22"><button class="sound22" type="button" id="song" onclick="soundHV()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="waves22" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="off22" d="m16 9 6 6m0-6-6 6"/></svg><span>Som</span></button>
  <input type="range" title="Volume da trilha" aria-label="Volume da trilha" min="0" max="1" step=".01" value="${volume}" oninput="volume=+this.value;muted=volume===0;mix();soundtrack()">
@@ -552,14 +571,12 @@ function updateCount(){
  let n=draft.length
  const ok=valid21(clan,draft),counts=count21(draft)
  $('#total').textContent=n+' / 35';$('#ok').disabled=!ok
- const adjust=types.flatMap((t,i)=>counts[i]<limits21[i][0]?[t+' +'+(limits21[i][0]-counts[i])]:counts[i]>limits21[i][1]?[t+' −'+(counts[i]-limits21[i][1])]:[])
- $('#hint').textContent=ok?'Deck completo · clique para trocar cartas':(n<35?'Faltam '+(35-n)+' cartas':'Ajuste a composição')+(adjust.length?' · '+adjust.join(' · '):'')
- types.forEach((t,i)=>{let b=$('#cat'+i);b.classList.toggle('on',i===tab);b.querySelector('b').textContent=counts[i]+' ('+limits21[i].join('–')+')'})
+ $('#hint').textContent=(ok?'Deck completo':(35-n)+' para completar')+' · Composição livre · Sugestão de '+types[tab].toLowerCase()+' '+suggested233[tab].join('–')
+ types.forEach((t,i)=>{let b=$('#cat'+i);b.classList.toggle('on',i===tab);b.querySelector('b').textContent=counts[i]})
 }
 function toggle(id){
  if(cards[id].pending&&!draft.includes(id))return
  if(draft.includes(id))draft.splice(draft.indexOf(id),1)
- else if(count21(draft)[cards[id].t]>=limits21[cards[id].t][1]){$('#hint').textContent='Máximo de '+limits21[tab][1]+' cartas de '+types[tab]+'. Retire uma para trocar.';return}
  else if(draft.length<35)draft.push(id)
  else{$('#hint').textContent='Limite de 35 cartas. Desmarque uma para trocar.';return}
  if(only)return fill()
@@ -584,7 +601,8 @@ function fill(){
  }).join(''):'<p>Nenhuma carta encontrada.</p>'
 }
 let tickId,deadline,lastBeep=0,audio,sound=!muted
-function stop(){clearTimeout(timer);clearInterval(tickId);deadline=0}
+let decisionEpoch=0
+function stop(){decisionEpoch++;clearTimeout(timer);clearInterval(tickId);deadline=0}
 function begin(){
  if(!testing&&!valid21(clan,decks[clan]))return builder()
  stop();modal.close();if(!testing)rival=roll(4);soundtrack()
@@ -596,7 +614,7 @@ function begin(){
 function bar(i){
  const p=g.p[i],hp=Math.max(0,p.hp),mine=actor(g)===i&&g.phase<3,
  locks=[p.skip>0||p.freeze>0||(i===g.active&&g.blocked?.[0]&&g.phase<3),p.freeze>0||(g.active!==i&&g.blocked?.[1]&&g.phase<3)]
- return `<div class="bar ${mine?'lit':''}">${image('portrait'+p.c,'face')}<div class="identity"><small>${i?esc(net?.other||'Computador'):esc(profile?.name||'Você')}</small><h3>${clans[p.c]}</h3></div>
+ return `<div class="bar ${mine?'lit':''}">${image(face233(p.c,i?!!net?.alt:!!profile?.alt),'face')}<div class="identity"><small>${i?esc(net?.other||'Computador'):esc(profile?.name||'Você')}</small><h3>${role233(p.c,i?!!net?.alt:!!profile?.alt)}</h3></div>
  <div class="orbs">${types.map((t,j)=>`<div class="orb ${mine&&j===g.phase?'lit':''}" style="--fire:${['#ff3615','#3998ff','#c25eff'][j]}">${image('type'+j)}<span>${t}</span></div>`).join('')}</div>
  <div class="vitals" id="life${i}">${emblem(p.c,hp,i)}<span class="value">${hp}</span><small>Pontos de<br>${life[p.c]}</small><div class="deltas"></div></div>
  <div class="locks">${locks.map((active,j)=>`<div class="lock ${active?'prohibited':''}" aria-label="${['Ataque','Defesa'][j]} ${active?'proibido':'livre'}"><div>${image('type'+j)}</div><span>Proibido<br>${j?'defender':'atacar'}</span></div>`).join('')}</div></div>`
@@ -624,7 +642,7 @@ function render(){
  const drawEnemy=()=>`<div class="hand">${pile(q)}${q.hand.map(()=>image('back'+q.c,'back')).join('')}</div>`
  const drawMine=()=>`<div class="hand mine">${pile(p)}${p.hand.map(k=>card(k,'onclick="selectCard('+k.id+')"',(can&&list.includes(k)?'eligible ':'')+(k===selected?'on':''))).join('')}</div>`
  const middle=`<div class="middle"><div class="clock">${glass}<b id="seconds">—</b><div class="track"><i></i></div><small id="hold"></small></div>
- ${tableCards()}<div class="result" aria-live="polite">${summary()}</div></div>`,panel=`<aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':net?'Adversário':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="again()">Revanche</button><button onclick="lobby()">Voltar</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="move(null)">Passar</button>`:'<span class="reason23" role="status">'+(list.length?'Vez do adversário':you?esc(noAction23(g)):'Rival sem jogada')+'</span>'}</div></aside>`
+ ${tableCards()}<div class="result" aria-live="polite">${summary()}</div></div>`,panel=`<aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':net?'Adversário':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="again()">Revanche</button><button onclick="lobby()">Voltar</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="if(decisionEpoch===${decisionEpoch})move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="if(decisionEpoch===${decisionEpoch})move(null)">Passar</button>`:'<span class="reason23" role="status">'+(list.length?'Vez do adversário':you?esc(noAction23(g)):'Rival sem jogada')+'</span>'}</div></aside>`
  const board=app.querySelector?.('.arena')
  if(!board||g.screen!==board){
   app.innerHTML=`<section class="arena" data-clan="${clan}">${bar(1)}<div class="field"><div class="table">${drawEnemy()}${middle}${drawMine()}</div>${panel}</div>${bar(0)}
@@ -651,7 +669,14 @@ function render(){
  }
  paintClock()
 }
-function skipDelay23(){return g.phase===1&&!g.played[0]?650:1650}
+function autoPass233(){
+ const epoch=decisionEpoch,match=g,turn=g.turn,phase=g.phase
+ timer=setTimeout(()=>{
+  if(epoch!==decisionEpoch||match!==g||turn!==g.turn||phase!==g.phase||g.end||legal(g).length)return
+  if(net){if(net.host)commitMove(null)}
+  else if(play(g,null))step()
+ },g.p[g.active].hand.some(k=>k.t===2)?3500:1650)
+}
 function paintClock(){
  if(!g||!$('#seconds'))return
  const ms=Math.max(0,deadline-performance.now()),s=Math.ceil(ms/1000),def=g.phase===1
@@ -673,6 +698,7 @@ function finishPhase(k){
 }
 function step(){if(net)return onlinePhase();
  stop()
+ prepareDecision233(g)
  if(g.phase===3){resolve(g);tally()}
  let list=legal(g),cpu=actor(g)===1
  selected=(!cpu&&testing&&list.find(k=>k.id===labId))||(!cpu&&list[0])||g.played.filter(Boolean).at(-1)||g.p[0].hand[0]
@@ -688,10 +714,11 @@ function step(){if(net)return onlinePhase();
  if(g.end){render();showChanges();timer=setTimeout(outcome,result23);return}
  if(list.length){deadline=performance.now()+decision23;lastBeep=0}
  render();showChanges();g.initial=null
- if(!list.length){timer=setTimeout(()=>{play(g,null);step()},skipDelay23());return}
+ if(!list.length){autoPass233();return}
  if(document.activeElement?.id!=='msg')$('.mine .eligible.on')?.scrollIntoView({block:'nearest',inline:'nearest'})
- tickId=setInterval(()=>{if(performance.now()>=deadline)finishPhase(null);else paintClock()},100)
- if(cpu)timer=setTimeout(()=>finishPhase(bot(g)),1800)
+ const epoch=decisionEpoch
+ tickId=setInterval(()=>{if(epoch!==decisionEpoch)return;if(performance.now()>=deadline)finishPhase(null);else paintClock()},100)
+ if(cpu)timer=setTimeout(()=>{if(epoch===decisionEpoch)finishPhase(bot(g))},1800)
 }
 window.onkeydown=e=>{if(e.target.id==="msg"||!g||modal.open||g.end||e.repeat)return;if(/^[1-9]$/.test(e.key)&&g.p[0].hand[e.key-1])selectCard(g.p[0].hand[e.key-1].id);if(e.key==='Enter'&&document.activeElement===document.body&&selected&&legal(g).includes(selected))move(selected)}
 let screenHV='login',userHV='',motionHV=!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -710,7 +737,7 @@ async function proofHV(secret,salt){
  return btoa(String.fromCharCode(...new Uint8Array(buf)))
 }
 function enterHV(id,name){
- userHV=name;storageKey=id?'hv2-chars-'+id:legacyHV
+ preview233.fill(false);userHV=name;storageKey=id?'hv2-chars-'+id:legacyHV
  accounts=readProfiles();profile=undefined
  decks=clans.map((_,i)=>id?preset(i):savedDecks[i].slice())
  loadCharacters();screenHV='choose';lobby()
@@ -772,7 +799,7 @@ function motionToggle(){
 }
 function heroHV(){
  const m=profile.matches,stat=s=>m.filter(a=>a.result===s).length
- popup('Meu personagem',`<div class="row">${image('portrait'+clan,'mini')}<b>${esc(profile.name)}</b> · ${clans[clan]}</div>
+ popup('Meu personagem',`<div class="row">${image(face233(clan),'mini')}<b>${esc(profile.name)}</b> · ${role233(clan)}</div>
  <p>${m.length} batalhas · ${stat('Vitória')} vitórias · ${stat('Derrota')} derrotas · ${stat('Empate')} empates · ${stat('Desistência')} desistências</p>
  ${profile.deckBefore21?'<p>Deck adaptado à Beta 2.1. <button onclick="previous21()">Ver seleção anterior</button></p>':''}
  <p>Deck · ${types.map((t,i)=>t+' '+decks[clan].filter(id=>cards[id].t===i).length).join(' · ')}</p>
@@ -811,14 +838,14 @@ function loginHV(){
 }
 function chooseHV(){
  return `<h1>Escolha seu personagem</h1><div class="picksHV">${clans.map((c,i)=>{
- const hero=accounts.list.find(p=>p.c===i)
- return zone((hero?'Jogar':'Criar personagem')+' · '+c,'pickHV('+i+')',[5.55,28.25,50.95,73.65][i],20.6,21.5,67.1,
- `<span class="choiceHV">${image('portrait'+i)}<b>${c}</b></span><div class="detailsHV"><strong>${hero?esc(hero.name):'Pontos de '+life[i]}</strong><div>${hero?hero.matches.length+' batalhas · '+hero.matches.filter(m=>m.result==='Vitória').length+' vitórias':['Especialista em ataque','Especialista em defesa','Especialista em magia','Deck equilibrado'][i]}</div><em>${hero?'Jogar':'Criar personagem'}</em></div>`,'pickHV c'+i+(hero?' exists':''))
+ const hero=accounts.list.find(p=>p.c===i),alt=alt233(i),label=role233(i,alt),other=role233(i,!alt),x=[5.55,28.25,50.95,73.65][i]
+ return '<div class="pair233">'+zone((hero?'Jogar':'Criar personagem')+' · '+label,'pickHV('+i+')',x,20.6,21.5,67.1,
+ `<span class="choiceHV"><b>${label}</b>${image(face233(i,alt))}</span><div class="detailsHV"><strong>${hero?esc(hero.name):'Pontos de '+life[i]}</strong><div>${hero?hero.matches.length+' batalhas · '+hero.matches.filter(m=>m.result==='Vitória').length+' vitórias':['Especialista em ataque','Especialista em defesa','Especialista em magia','Deck equilibrado'][i]}</div><em>${hero?'Jogar':'Criar personagem'}</em></div>`,'pickHV c'+i+(hero?' exists':''))+`<button type="button" class="swap233 c${i}" id="swap${i}" style="left:${x+1.5}%" aria-label="Trocar para ${other}" onclick="change233(${i})">${image(face233(i,!alt))} ⇄ ${other}</button></div>`
  }).join('')}</div>`
 }
 function hallHV(){
  const navs=[['Jogar online','rooms(true)',29.8],['Treinamento','begin()',35.6],['Desafiar amigo','rooms(false)',40.75],['Meu deck','builder()',49.6],['Biblioteca','archiveHV()',54.8],['Meu personagem','heroHV()',59.9],['Ranking',"popup('Ranking','<p>A classificação geral e por clã estará disponível em uma próxima atualização.</p>')",68.35],['Histórico','showMatches()',73.45],['Regras','rules()',78.5]]
- return `<button class="badgeHV" onclick="switchHV()" title="Trocar personagem">${image('portrait'+clan)}<span><strong>${esc(profile.name)}</strong><i>${clans[clan]}</i></span> ▾</button><div class="linksHV">${navs.map(([name,fn,y])=>zone(name,fn,6.3,y,18.5,5.1)).join('')}</div>`
+ return `<button class="badgeHV" onclick="switchHV()" title="Trocar personagem">${image(face233(clan))}<span><strong>${esc(profile.name)}</strong><i>${role233(clan)}</i></span> ▾</button><div class="linksHV">${navs.map(([name,fn,y])=>zone(name,fn,6.3,y,18.5,5.1)).join('')}</div>`
 }
 function menu(){
  changeTheme22(-1)

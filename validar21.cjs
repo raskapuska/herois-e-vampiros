@@ -75,3 +75,16 @@ function checkDisplay(){
  }
  console.log('120 artes do Vampiro e 160 mostradores de magia OK')
 }
+vm.runInNewContext(source+'\n('+freeDecks.toString()+')()',{assert:require('node:assert/strict'),console})
+function freeDecks(){
+ for(let c=0;c<4;c++)for(let t=0;t<3;t++){
+  const ids=cards.filter(k=>k.c===c&&k.t===t).slice(0,35).map(k=>k.id)
+  assert(valid21(c,ids))
+  assert.deepEqual(migrate21(c,ids),ids)
+  assert(!valid21(c,ids.slice(1))&&!valid21(c,[ids[1],...ids.slice(1)]))
+  const g=duel(player(c,ids.map(i=>cards[i])),player(c,fixedDecks[c].map(i=>cards[i])),{size:5})
+  prepareDecision233(g)
+  if(t===2){assert.equal(g.phase,2);assert(play(g,legal(g)[0]));assert(g.played[2])}
+ }
+ console.log('12 decks de um único tipo OK')
+}

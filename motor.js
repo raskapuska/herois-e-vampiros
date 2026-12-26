@@ -30,7 +30,7 @@ function start(g){
  for(let dot of p.dots){p.hp-=dot.dmg;dot.left--;g.log.push('Dano contínuo em '+clans[p.c]+' −'+dot.dmg)}
  p.dots=p.dots.filter(d=>d.left>0)
  g.silenceFrom=p.silenceFrom;p.silenceFrom=''
- g.blocked=[p.skip>0||p.freeze>0,g.p[1-g.active].freeze>0,p.silence>0||p.freeze>0||(g.config.skip&&(p.skip>0))]
+ g.blocked=[p.skip>0||p.freeze>0,g.p[1-g.active].freeze>0,p.silence>0||p.freeze>0]
  for(let k of ['skip','silence','freeze'])p[k]=Math.max(0,p[k]-1)
  if(check(g))return
  if(g.p.every(x=>!x.dots.length&&!x.hand.some(k=>k.t!==1)&&(!x.deck.length||x.hand.length>=g.config.size)))g.end='Empate sem jogadas possíveis'
@@ -39,6 +39,10 @@ function legal(g){if(g.end||g.phase>2||g.blocked[g.phase]||g.phase===1&&!g.playe
  const p=g.p[actor(g)],a=g.played[0]?.spec
  if(g.phase===2&&a?.power>=9)return []
  return p.hand.filter(k=>k.t===g.phase&&!k.pending&&g.turn>=k.spec.unlock&&!(k.t===2&&k.spec.rare&&a)&&p.hp>k.spec.cost+(g.phase===2&&a?a.cost:0))}
+// Em ambos os clientes, fases sem escolha não geram mensagens nem cronômetros.
+function prepareDecision233(g){
+ while(!g.end&&g.phase<2&&!legal(g).length)play(g,null,noAction23(g))
+}
 function noAction23(g){
  const f=g.phase,p=g.p[actor(g)],a=g.played[0],hand=p.hand.filter(k=>k.t===f&&!k.pending)
  if(f===1&&!a)return 'Sem ataque para defender'

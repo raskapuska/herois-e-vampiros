@@ -52,6 +52,14 @@ const arena=fs.readFileSync(__dirname+'/arena2.js','utf8')
 const render=arena.slice(arena.indexOf('const image='),arena.indexOf('\n}',arena.indexOf('function card('))+2)
 vm.runInNewContext(ui+'\n'+render+'\n('+checkDisplay.toString()+')()',{assert:require('node:assert/strict'),console})
 function checkDisplay(){
+ const pending=new Set([278,413,414,415,416])
+ const illustrated=cards.filter(k=>art[k.id])
+ for(const k of cards){
+  if(!art[k.id])assert(pending.has(k.id),k.n)
+  else assert(card(k,'type="button"').includes(art[k.id]),k.n)
+ }
+ assert.equal(new Set(illustrated.map(k=>art[k.id])).size,illustrated.length)
+ console.log(illustrated.length,'artes únicas')
  const vampire=cards.filter(k=>k.c===0)
  assert.equal(new Set(vampire.map(k=>art[k.id])).size,120)
  for(const k of vampire){

@@ -109,7 +109,7 @@ document.addEventListener('pointerdown',e=>{if(music.paused&&!e.target.closest('
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar · Beta 2.3.1',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.3.2',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
  <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque. O mostrador indica custo em vida e dano total previsto. Ele soma os turnos de dano contínuo. Zero à direita indica uma magia sem dano fixo. Confira as penalidades no texto.</p>

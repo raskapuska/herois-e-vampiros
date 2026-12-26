@@ -44,3 +44,26 @@ function verify(){
  }
  console.log('Beta 2.3 OK · 480 cartas · 4 clãs · migração e lendárias')
 }
+
+// Testa a renderização com as mesmas artes e a mesma ordem do site.
+const scripts=Array.from(fs.readFileSync(__dirname+'/index.html','utf8').matchAll(/script src="([^"?]+)/g),m=>m[1])
+const ui=scripts.filter(f=>!['mqtt.min.js','arena2.js'].includes(f)).map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n')
+const arena=fs.readFileSync(__dirname+'/arena2.js','utf8')
+const render=arena.slice(arena.indexOf('const image='),arena.indexOf('\n}',arena.indexOf('function card('))+2)
+vm.runInNewContext(ui+'\n'+render+'\n('+checkDisplay.toString()+')()',{assert:require('node:assert/strict'),console})
+function checkDisplay(){
+ const vampire=cards.filter(k=>k.c===0)
+ assert.equal(new Set(vampire.map(k=>art[k.id])).size,120)
+ for(const k of vampire){
+  assert.match(art[k.id],/^data:image\//,k.n)
+  assert(card(k).includes(art[k.id]),k.n)
+ }
+ const spells=cards.filter(k=>k.t===2)
+ assert.equal(spells.length,160)
+ for(const k of spells){
+  const s=k.spec
+  const expected=s.cost+'/'+(s.power+(s.dot||0)*(s.ticks||0))
+  for(const action of ['','type="button"'])assert(card(k,action).includes('<span>'+expected+'</span>'),k.n)
+ }
+ console.log('120 artes do Vampiro e 160 mostradores de magia OK')
+}

@@ -109,10 +109,10 @@ document.addEventListener('pointerdown',e=>{if(music.paused&&!e.target.closest('
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar · Beta 2.3',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.3.1',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
- <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque.</p>
+ <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque. O mostrador indica custo em vida e dano total previsto. Ele soma os turnos de dano contínuo. Zero à direita indica uma magia sem dano fixo. Confira as penalidades no texto.</p>
  <p><b>25 segundos por decisão.</b> O relógio recomeça em cada fase. Sem carta válida ou com o tempo esgotado, você passa.</p>
  <p>O dano direto combinado é limitado a 9 antes do bloqueio. Ataques de 9 custam 7 e impedem magia no mesmo turno. Você precisa ter mais vida que o custo total.</p>
  <p>Até três lendárias, uma por tipo. A partir do turno 9, a defesa lendária bloqueia 8. No turno 11, a magia lendária fica disponível se você passar o ataque. No turno 13, o ataque lendário custa 8 e causa 12, sem magia.</p>
@@ -503,8 +503,11 @@ function lobby(){if(testing)return leaveTest()
 }
 function popup(title,body){modal.innerHTML='<nav><h2>'+title+'</h2><button aria-label="Fechar" onclick="modal.close()">×</button></nav>'+body;modal.showModal()}
 function card(k,action='',cls=''){
- let s=stats(k),tag=action?'button':'div',label=k.t===2?(s.cost?s.rare?s.cost+'/'+s.power:s.cost+' / ✦':'✦'):s.cost+'/'+(k.t?s.block:s.power)
- return `<${tag} ${action} class="card ${s.rare?"legend21":""} t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${s.rare?'Lendária · '+types[k.t]:types[k.t]} &nbsp; ◆</footer></${tag}>`
+ let s=stats(k),tag=action?'button':'div'
+ const damage=s.power+(s.dot||0)*(s.ticks||0)
+ const label=s.cost+'/'+(k.t===1?s.block:k.t===2?damage:s.power)
+ const hint=k.t===2?' • Custo em vida '+s.cost+' • Dano total previsto '+damage+(s.dot?' (inclui dano contínuo)':''):''
+ return `<${tag} ${action} class="card ${s.rare?"legend21":""} t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n}${hint} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${s.rare?'Lendária · '+types[k.t]:types[k.t]} &nbsp; ◆</footer></${tag}>`
 }
 const $=s=>document.querySelector(s)
 let page=0,draft=[],focusCol=0

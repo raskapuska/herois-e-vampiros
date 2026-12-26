@@ -8,7 +8,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(M
 function player(c,deck){return {c,hp:40,hand:[],deck:shuffle(deck),skip:0,silence:0,freeze:0,reduce:0,curse:false,dots:[]}}
 function draw(p,n){if(n>p.deck.length)p.empty=true;p.hand.push(...p.deck.splice(0,Math.max(0,n)))}
 function duel(a,b,config){
- if([a,b].some(p=>!valid21(p.c,p.deck.map(k=>k.id))))throw Error("Deck inválido para a Beta 2.1")
+ if([a,b].some(p=>!valid21(p.c,p.deck.map(k=>k.id))))throw Error("Deck inválido para a Beta 2.3")
  const g={p:[a,b],turn:1,active:0,phase:0,played:[],log:[],config,end:'',reveal:[],last:null}
  for(const p of g.p)draw(p,config.size)
  start(g);return g
@@ -29,6 +29,7 @@ function start(g){
  if(check(g))return
  for(let dot of p.dots){p.hp-=dot.dmg;dot.left--;g.log.push('Dano contínuo em '+clans[p.c]+' −'+dot.dmg)}
  p.dots=p.dots.filter(d=>d.left>0)
+ g.silenceFrom=p.silenceFrom;p.silenceFrom=''
  g.blocked=[p.skip>0||p.freeze>0,g.p[1-g.active].freeze>0,p.silence>0||p.freeze>0||(g.config.skip&&(p.skip>0))]
  for(let k of ['skip','silence','freeze'])p[k]=Math.max(0,p[k]-1)
  if(check(g))return
@@ -37,12 +38,24 @@ function start(g){
 function legal(g){if(g.end||g.phase>2||g.blocked[g.phase]||g.phase===1&&!g.played[0])return []
  const p=g.p[actor(g)],a=g.played[0]?.spec
  if(g.phase===2&&a?.power>=9)return []
- return p.hand.filter(k=>k.t===g.phase&&!k.pending&&(!k.spec.rare||g.turn>=13)&&p.hp>k.spec.cost+(g.phase===2&&a?a.cost:0))}
+ return p.hand.filter(k=>k.t===g.phase&&!k.pending&&g.turn>=k.spec.unlock&&!(k.t===2&&k.spec.rare&&a)&&p.hp>k.spec.cost+(g.phase===2&&a?a.cost:0))}
+function noAction23(g){
+ const f=g.phase,p=g.p[actor(g)],a=g.played[0],hand=p.hand.filter(k=>k.t===f&&!k.pending)
+ if(f===1&&!a)return 'Sem ataque para defender'
+ if(g.blocked[f])return f===2&&g.silenceFrom?'Magia impedida por '+g.silenceFrom:types[f]+' impedida por efeito'
+ if(f===2&&a?.spec.power>=9)return a.n+' impede magia'
+ if(!hand.length)return 'Sem carta de '+types[f].toLowerCase()+' na mão'
+ if(hand.every(k=>g.turn<k.spec.unlock))return 'Lendária disponível no turno '+hand[0].spec.unlock
+ if(f===2&&a&&hand.every(k=>k.spec.rare))return 'A magia lendária exige passar o ataque'
+ return 'Vida insuficiente para o custo'
+}
 function play(g,k,reason){
  const list=legal(g),i=actor(g),p=g.p[i]
  if(g.end||g.phase>2||(k&&!list.includes(k)))return false
+ if(!k&&i===0&&(reason||(!list.length&&g.phase===2))&&typeof performance!=='undefined')
+  g.lastPass23={at:performance.now(),reason:types[g.phase]+' · '+(reason||noAction23(g))}
  if(k)p.hand.splice(p.hand.indexOf(k),1)
- g.log.push(g.turn+' · '+(i?'CPU':'Você')+' · '+types[g.phase]+' — '+(k?k.n:reason?reason:g.blocked[g.phase]?'Impedido':list.length?'Passou':'Sem jogada'))
+ g.log.push(g.turn+' · '+(i?'CPU':'Você')+' · '+types[g.phase]+' — '+(k?k.n:reason|| (list.length?'Passou':noAction23(g))))
  g.played[g.phase++]=k||null
  return true
 }
@@ -67,20 +80,26 @@ function resolve(g){
  g.played.forEach((k,i)=>{
  if(!k)return
  const who=i===1?q:p,target=i===1?p:q,d=k.d,s=stats(k)
- if(s.penalty)who.silence=1
+ if(s.penalty){who.silence=1;who.silenceFrom=k.n}
+ if(s.cleanse){
+  if(who.curse)who.curse=false
+  else if(who.dots.length)who.dots.shift()
+  else if(who.reduce)who.reduce=0
+  else if(who.silence){who.silence=0;who.silenceFrom=''}
+ }
  if(s.lock)who.skip=Math.max(1,who.skip)
  draw(who,s.draw)
  if(/revela a mão/.test(d))g.reveal=target.hand.slice()
  if(/descarta a mão/.test(d))target.hand=[]
  if(/turno.*de ataque/.test(d))target.skip=Math.max(target.skip,number(d,/próximos (\d+)/)||1)
- if(/não pode jogar cartas de magia/i.test(d))target.silence=1
+ if(/não pode jogar cartas de magia/i.test(d)){target.silence=1;target.silenceFrom=k.n}
  if(/não pode jogar cartas nos próximos/i.test(d))target.freeze=number(d,/próximos (\d+)/)
  if(/sofre o dano da próxima/.test(d))target.curse=true
  if(s.dot)target.dots.push({dmg:s.dot,left:s.ticks})
  target.reduce+=number(d,/causa (\d+) a menos/)
  })
  g.last={...r,played:g.played.slice(),before,after:g.p.map(x=>Math.max(0,x.hp)),turn:g.turn}
- g.log.push('Dano '+r.hit+' − '+r.stopped+' bloqueado = '+r.hurt+' · Você '+g.last.after[0]+' / CPU '+g.last.after[1])
+ g.log.push('Dano '+r.hit+' − '+(r.stopped-r.shield)+' bloqueado'+(r.shield?' − '+r.shield+' proteção':'')+' = '+r.hurt+' · Você '+g.last.after[0]+' / CPU '+g.last.after[1])
  if(r.shield)g.log.push('Proteção inicial · '+r.shield)
  if(r.counter)g.log.push('Contra-ataque · 1 de dano')
  g.phase=4;check(g)
@@ -93,6 +112,10 @@ function resolve(g){
 function advance(g){if(g.phase!==4||g.end)return;g.turn++;g.active=1-g.active;g.reveal=[];start(g)}
 function bot(g){
  let choices=legal(g),p=g.p[actor(g)]
- function score(k){let s=stats(k);return s.power+Math.min(40-p.hp,s.heal)+Math.min(calc(g).hit,s.block)+s.draw-s.cost*.6+Math.random()*.75}
+ function score(k){let s=stats(k);if(k.t===2&&s.rare&&g.p[1-g.active].hp<=s.power)return 99;return s.power+Math.min(40-p.hp,s.heal)+Math.min(calc(g).hit,s.block)+s.draw-s.cost*.6+Math.random()*.75}
+ if(g.phase===0&&g.turn>=11&&!g.blocked[2]&&!p.curse){
+  const m=p.hand.find(k=>k.t===2&&k.spec.rare&&p.hp>k.spec.cost)
+  if(m&&g.p[1-g.active].hp<=m.spec.power)return null
+ }
  return choices.map(k=>[k,score(k)]).sort((a,b)=>b[1]-a[1])[0]?.[0]||null
 }

@@ -9,7 +9,8 @@ function verify(){
   assert.equal(k.id,i)
   assert(!k.pending&&s.text===k.d&&s.block>=0&&s.heal>=0&&s.cost>=0)
   if(!s.rare)for(const key of ['cost','power','heal','block','lock','draw','break'])assert.equal(s[key],v[key],i+' '+key)
-  if(k.t===2)assert((s.penalty||s.cost>0)&&s.power+s.ticks*s.dot<=4)
+  if(k.t===1)assert(s.rare?s.block===8:s.block<=5&&(s.block!==5||s.cost>0)&&(s.extraBlock||0)<=5)
+  if(k.t===2&&!s.rare)assert((s.penalty||s.cost>0)&&s.power+s.ticks*s.dot<=4)
   if(k.t===0)assert(s.rare?s.power===12&&s.cost===8:s.power<=9&&(s.power!==9||s.cost===7))
  }
  for(let c=0;c<4;c++){
@@ -22,6 +23,18 @@ function verify(){
    assert(valid21(c,migrate21(c,extreme)))
   }
   const p=player(c,ids.map(i=>cards[i])),g=duel(p,player(c,ids.map(i=>cards[i])),{size:5})
+  assert.equal(ids.filter(i=>cards[i].spec.rare).length,3)
+  for(let t of [1,2]){
+   const card=cards[t===1?guards23[c]:spells23[c]],q=g.p[1]
+   g.phase=t;g.turn=t===1?8:10;g.played=[cards[legends21[c]]]
+   q.hand=p.hand=[card]
+   assert(!legal(g).length);g.turn++
+   if(t===2){assert(!legal(g).length);g.played=[null,null]}
+   assert(legal(g).includes(card));play(g,card)
+   if(t===1){assert.equal(calc(g).stopped,8)}
+   else{assert.equal(calc(g).hurt,[7,6,8,7][c]);assert.equal(calc(g).self,c===2?6:5)}
+  }
+  g.phase=0;g.played=[]
   const rare=cards[legends21[c]]
   p.hand=[rare,cards.find(k=>k.c===c&&k.t===2)]
   g.turn=12;assert(!legal(g).includes(rare))
@@ -29,5 +42,5 @@ function verify(){
   p.hp=9;assert(play(g,rare));play(g,null);assert.equal(legal(g).length,0);play(g,null);resolve(g)
   assert.equal(p.hp,1);assert.equal(g.p[1].hp,28)
  }
- console.log('Beta 2.1 OK · 480 cartas · 4 clãs · migração e lendárias')
+ console.log('Beta 2.3 OK · 480 cartas · 4 clãs · migração e lendárias')
 }

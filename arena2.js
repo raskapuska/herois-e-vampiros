@@ -109,20 +109,22 @@ document.addEventListener('pointerdown',e=>{if(music.paused&&!e.target.closest('
 document.addEventListener('keydown',()=>soundtrack(),{once:true})
 window.addEventListener?.('hashchange',()=>{if(!net&&!g){invite=location.hash.slice(1).toUpperCase();menu()}})
 function rules(){
- popup('Como jogar · Beta 2.2',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
+ popup('Como jogar · Beta 2.3',`<div class="guide"><p>Escolha 35 cartas únicas do seu clã. Use 15–18 ataques, 9–11 defesas e 6–10 magias. Cada jogador começa com 40 pontos e 5 cartas na mão. O sorteio decide quem começa.</p>
  <p>${image('type0')}<b>1. Ataque</b> · Jogue uma carta ou passe. Em 2/5 você sofre 2 e causa 5.</p>
  <p>${image('type1')}<b>2. Defesa</b> · Quem recebeu o ataque pode bloquear ou passar. Sem ataque, pule a defesa.</p>
  <p>${image('type2')}<b>3. Magia</b> · Quem atacou pode usar uma magia, mesmo se passou o ataque.</p>
- <p><b>20 segundos por decisão.</b> O relógio recomeça em cada fase. Sem carta válida ou com o tempo esgotado, você passa.</p>
+ <p><b>25 segundos por decisão.</b> O relógio recomeça em cada fase. Sem carta válida ou com o tempo esgotado, você passa.</p>
  <p>O dano direto combinado é limitado a 9 antes do bloqueio. Ataques de 9 custam 7 e impedem magia no mesmo turno. Você precisa ter mais vida que o custo total.</p>
- <p>Uma lendária por deck, opcional. A partir do turno 13, pague 8 para causar 12, sem magia. Defesas com contra-ataque devolvem 1 ao bloquear. Magias cobram vida ou impedem magia no seu próximo turno.</p>
+ <p>Até três lendárias, uma por tipo. A partir do turno 9, a defesa lendária bloqueia 8. No turno 11, a magia lendária fica disponível se você passar o ataque. No turno 13, o ataque lendário custa 8 e causa 12, sem magia.</p>
+ <p>Defesas comuns costumam bloquear 3 ou 4. Bloquear 5 exige um custo. A proteção inicial aparece separadamente. As marcas no símbolo de vida mostram o desgaste e diminuem com a cura.</p>
+ <p>O resultado permanece por 3 segundos. Consulte o histórico para ver o motivo de uma passagem automática. Defesas com contra-ataque devolvem 1 ao bloquear. Magias cobram vida ou impedem magia no seu próximo turno.</p>
  <p>Quem joga em segundo recebe 2 de proteção no turno 1 e 1 no turno 3, após o bloqueio. Após quatro turnos inteiros sem cartas jogadas e sem dano contínuo pendente, ambos descartam a primeira carta.</p>
  <p>Desconte o bloqueio do dano direto. Com 6 de ataque e 5 bloqueados, o rival perde 1. Autodano ignora bloqueio. A cura vai até 40.</p>
  <p>Depois, invertem-se os papéis e as mãos são repostas até 5. Sem mana ou descarte voluntário. Observe os ícones de impedimento.</p>
  <p>Perde quem chega a zero ou precisa comprar sem cartas no deck. Se os dois caírem juntos ou não houver mais jogadas, há empate.</p></div>`)
 }
 function report(){
- popup('Relatar problema',`<p>Descreva o que aconteceu e inclua o nome da carta. O relato abre no GitHub para revisão antes de publicar. Evite dados pessoais.</p><textarea id="issue" placeholder="O que aconteceu?" maxlength="850"></textarea><button onclick="window.open('https://github.com/raskapuska/herois-e-vampiros/issues/new?title=Beta%202.0&body='+encodeURIComponent(clans[clan]+' · '+document.querySelector('#issue').value),'_blank','noopener')">Revisar no GitHub</button>`)
+ popup('Relatar problema',`<p>Descreva o que aconteceu e inclua o nome da carta. O relato abre no GitHub para revisão antes de publicar. Evite dados pessoais.</p><textarea id="issue" placeholder="O que aconteceu?" maxlength="850"></textarea><button onclick="window.open('https://github.com/raskapuska/herois-e-vampiros/issues/new?title=Beta%202.3&body='+encodeURIComponent(clans[clan]+' · '+document.querySelector('#issue').value),'_blank','noopener')">Revisar no GitHub</button>`)
 }
 function recentGames(){
  let a=[];try{a=JSON.parse(localStorage.getItem(storageKey+'-recentes')||'[]')}catch{}
@@ -138,7 +140,7 @@ function present(first){
 function tally(){
  if(!g.total)return
  const a=g.active,b=1-a
- g.total[a][0]+=g.last.hurt;g.total[b][1]+=g.last.stopped
+ g.total[a][0]+=g.last.hurt;g.total[b][1]+=g.last.stopped-g.last.shield
  g.played.forEach((k,i)=>{if(k)g.total[i===1?b:a][2]++})
 }
 function again(){if(net)rematch();else begin()}
@@ -159,7 +161,7 @@ function deckOK(c,ids){
 function disconnect(){
  let n=net;net=null
  if(!n)return
- clearInterval(n.pulse);clearTimeout(n.limit)
+ clearInterval(n.retry);clearInterval(n.pulse);clearTimeout(n.limit)
  n.conn?.close();n.pc?.close();n.mq?.end(true);clearInterval(n.knock);clearInterval(n.matchInterval)
 }
 function relayJoin(){rooms(false)}
@@ -219,6 +221,51 @@ function send(m){
  if(!net?.ready)return
  try{net.conn.send(net.pc?JSON.stringify(m):m)}catch{fail('A conexão foi interrompida.')}
 }
+const decision23=25000,result23=3000
+function signal23(){
+ if(!net)return
+ const el=$('#signal')
+ if(!el)return
+ const lag=Date.now()-net.seen,slow=lag>8000||net.rtt>850
+ el.textContent=net.pending?'Enviando…':net.waitReady?'Sincronizando…':slow?'● Instável':net.rtt!=null?'● '+net.rtt+' ms':'● Online'
+ el.style.color=slow?'#ffbd76':'#a1de9e'
+}
+function retry23(n){
+ if(net!==n||!n.ready||!g)return
+ if(n.pending)send(n.pending)
+ if(n.host&&n.outbox?.size)send(n.outbox.values().next().value)
+ if(!n.host&&!g.end&&!n.intro&&g.phase<3&&!n.pending)send({t:'phase',seq:n.seq})
+ signal23()
+}
+function sync23(m,n){
+ if(m.t==='ping'){send({t:'pong',at:m.at});return true}
+ if(m.t==='pong'){if(Number.isFinite(m.at))n.rtt=Math.max(0,Math.round(performance.now()-m.at));signal23();return true}
+ if(!g||!Number.isSafeInteger(m.seq))return false
+ if(m.t==='seen'){
+  if(n.host)n.outbox?.delete(m.seq)
+  return true
+ }
+ if(m.t==='phase'){
+  if(n.host&&m.seq===n.seq){
+   n.peerPhase=m.seq
+   if(n.waitReady){n.waitReady=false;deadline=performance.now()+decision23;paintClock();signal23()}
+  }
+  return true
+ }
+ if(m.t==='move'&&!n.host){
+  if(m.seq<n.seq){send({t:'seen',seq:m.seq});return true}
+  if(m.seq>n.seq||n.intro||g.phase===4){
+   if(m.seq-n.seq<32)n.inbox.set(m.seq,m)
+   return true
+  }
+ }
+ if(m.t==='pick'&&n.host){
+  if(m.seq<n.seq){const old=n.outbox.get(m.seq);if(old)send(old);return true}
+  if(m.seq===n.seq&&(n.intro||g.phase===4)){n.inbox.set(m.seq,m);return true}
+ }
+ return false
+}
+
 function ready(n){
  if(net!==n)return
  clearTimeout(n.limit);n.ready=true;n.seen=Date.now()
@@ -226,10 +273,10 @@ function ready(n){
  if(net!==n)return
  let lag=Date.now()-n.seen
  if(lag>35000)return fail('Sem resposta há 35 segundos.')
- let el=$('#signal');if(el){el.style.color=lag>9000?'orange':'#95df96';el.textContent=lag>9000?'● Instável':'● Online'}
- send({t:'ping'})
- },3500)
- send({t:'hello',version:210,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
+ send({t:'ping',at:performance.now()})
+ },3000)
+ n.retry=setInterval(()=>retry23(n),1250)
+ send({t:'hello',version:230,c:clan,name:profile?.name||'Visitante',ids:decks[clan]})
 }
 function startOnline(){
  let n=net
@@ -240,6 +287,7 @@ function startOnline(){
  launch(pair,first)
 }
 function launch(pair,first){
+ net.inbox=new Map();net.outbox=new Map();net.pending=null;net.peerPhase=-1;net.waitReady=false
  net.vote=net.asked=false;net.unread=0;net.seq++;messages=[];chatText='';modal.close()
  g=duel(...pair,config);present(first)
 }
@@ -247,9 +295,9 @@ function receive(m){
  const n=net
  if(!n||!m||typeof m!=='object')return
  n.seen=Date.now()
- if(m.t==='ping')return
+ if(sync23(m,n))return
  if(m.t==='hello'&&!g&&!n.ids){
-  if(m.version!==210||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
+  if(m.version!==230||!deckOK(m.c,m.ids))return fail('Deck ou versão incompatível. Atualizem a página.')
   n.other=String(m.name).slice(0,32);n.ids=m.ids;rival=m.c
   invite='';if(location.hash)history.replaceState(null,'',location.href.split('#')[0])
   if(n.host)startOnline()
@@ -267,27 +315,35 @@ function receive(m){
  if(g.end)return
  if(m.t==='quit'){stop();g.end='Vitória';g.reason='Oponente desistiu';outcome();return}
  if(m.seq!==n.seq)return
- if(m.t==='move'&&!n.host&&(n.intro||g.phase===4)){n.early=m;return}
+
  if(g.phase>2)return
  if(m.t==='pick'&&n.host&&actor(g)===1&&deadline)commitMove(m.id)
  if(m.t==='move'&&!n.host)applyMove(m.id,m.late)
 }
 function localMove(k){
  if(!g||g.end||!deadline||actor(g)!==0||g.phase>2||k&&!legal(g).includes(k))return
+ if(performance.now()>=deadline)return
  if(net.host)commitMove(k?.id??null)
- else{send({t:'pick',id:k?.id??null,seq:net.seq});deadline=0;document.querySelectorAll('aside button').forEach(b=>b.disabled=true)}
+ else{net.pending={t:'pick',id:k?.id??null,seq:net.seq};send(net.pending);deadline=0;signal23();document.querySelectorAll('aside button').forEach(b=>b.disabled=true)}
 }
 function commitMove(id){
- if(!net?.host||!g||g.end)return
+ if(!net?.host||!g||g.end||g.phase>2)return
  const late=!!deadline&&performance.now()>=deadline
  if(late)id=null
  if(id!==null&&!legal(g).some(k=>k.id===id))return
- send({t:'move',id,seq:net.seq,late})
+ const packet={t:'move',id,seq:net.seq,late}
+ net.outbox.set(net.seq,packet);send(packet)
  if(net)applyMove(id,late)
 }
 function applyMove(id,late){
  let k=id===null?null:legal(g).find(x=>x.id===id)
  if((id!==null&&!k)||!play(g,k,late?'Tempo esgotado':null))return fail('Partida fora de sincronia.')
+ if(!net.host){
+  net.pending=null
+  send({t:'seen',seq:net.seq})
+  if(!net)return
+ }
+ net.waitReady=false
  net.seq++;stop();onlinePhase()
 }
 function onlinePhase(){
@@ -296,15 +352,28 @@ function onlinePhase(){
  const list=legal(g)
  selected=(actor(g)===0&&list[0])||g.played.filter(Boolean).at(-1)||g.p[0].hand[0]
  if(g.phase===4&&g.reveal.length&&g.active===0)g.log.push('Mão revelada · '+g.reveal.map(k=>k.n).join(', '))
- g.log=g.log.map(t=>t.replaceAll('CPU','Rival'))
- if(list.length){deadline=performance.now()+20000;lastBeep=0}
+ for(let j=g.translated||0;j<g.log.length;j++)g.log[j]=g.log[j].replaceAll('CPU','Rival')
+ g.translated=g.log.length
+ if(!net.host&&!g.end&&g.phase<3)send({t:'phase',seq:net.seq})
+ if(!net)return
+ net.waitReady=!!(list.length&&net.host&&actor(g)===1&&net.peerPhase!==net.seq)
+ net.syncUntil=performance.now()+8000
+ if(list.length){deadline=performance.now()+decision23;lastBeep=0}
  render();showChanges();g.initial=null
- $('.clock').insertAdjacentHTML('beforeend','<small id="signal">● Online</small>')
- if(g.end){recordGame();timer=setTimeout(outcome,2500);return}
- if(g.phase===4){timer=setTimeout(()=>{g.initial=g.p.map(p=>p.hp);advance(g);onlinePhase()},3500);return}
- if(net.early){let next=net.early;net.early=null;receive(next);return}
- if(!list.length){if(net.host)timer=setTimeout(()=>commitMove(null),650);return}
- tickId=setInterval(()=>{if(net?.host&&performance.now()>=deadline)commitMove(null);else paintClock()},100)
+ if(!$('#signal'))$('.clock').insertAdjacentHTML('beforeend','<small id="signal">● Online</small>')
+ signal23()
+ if(g.end){recordGame();timer=setTimeout(outcome,result23);return}
+ if(g.phase===4){timer=setTimeout(()=>{g.initial=g.p.map(p=>p.hp);advance(g);onlinePhase()},result23);return}
+ const next=net.inbox.get(net.seq)
+ if(next){
+  const seq=net.seq;net.inbox.delete(seq);receive(next)
+  if(!net||net.seq!==seq)return
+ }
+ if(!list.length){if(net.host)timer=setTimeout(()=>commitMove(null),skipDelay23());return}
+ tickId=setInterval(()=>{if(net?.waitReady){
+  if(performance.now()>=net.syncUntil){net.waitReady=false;deadline=performance.now()+decision23;signal23()}
+  return
+ }if(net?.host&&performance.now()>=deadline)commitMove(null);else paintClock()},100)
 }
 function rematch(){
  if(!net||!g.end||net.asked)return
@@ -375,7 +444,7 @@ async function relay(host,matchCode){
 // A fila só anuncia identificadores temporários e chaves públicas.
 // O segredo do duelo não passa pelo canal de descoberta.
 async function matchmake(){
- const n=newNet(false),id=crypto.randomUUID(),topic='hvbeta/queue/74',algo={name:'ECDH',namedCurve:'P-256'}
+ const n=newNet(false),id=crypto.randomUUID(),topic='hvbeta/queue/230',algo={name:'ECDH',namedCurve:'P-256'}
  box('<p>Buscando adversário…</p>')
  try{
  const keys=await crypto.subtle.generateKey(algo,true,['deriveBits'])
@@ -434,8 +503,8 @@ function lobby(){if(testing)return leaveTest()
 }
 function popup(title,body){modal.innerHTML='<nav><h2>'+title+'</h2><button aria-label="Fechar" onclick="modal.close()">×</button></nav>'+body;modal.showModal()}
 function card(k,action='',cls=''){
- let s=stats(k),tag=action?'button':'div',label=k.t===2?(s.cost?s.cost+' / ✦':'✦'):s.cost+'/'+(k.t?s.block:s.power)
- return `<${tag} ${action} class="card ${s.rare?"legend21":""} t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${s.rare?'Lendária':types[k.t]} &nbsp; ◆</footer></${tag}>`
+ let s=stats(k),tag=action?'button':'div',label=k.t===2?(s.cost?s.rare?s.cost+'/'+s.power:s.cost+' / ✦':'✦'):s.cost+'/'+(k.t?s.block:s.power)
+ return `<${tag} ${action} class="card ${s.rare?"legend21":""} t${k.t} ${cls}" style="--portrait:url(${art['portrait'+k.c]})" title="${k.n} • ${k.d}"><header class="${k.n.length>25?'longest':k.n.length>17?'long':''}">${k.n}<span>${k.pending?'':label}</span></header><figure>${art[k.id]?image(k.id):image('type'+k.t,'glyph')}</figure><div class="desc ${k.d.length>115?'tiny':k.d.length>87?'compact':''}">${k.d.replace(/\d+(?: pontos de (?:sangue|magia|fé|caça|dano)| de bloqueio| de dano| cartas?)?/gi,'<strong>$&</strong>')}</div><footer>◆ &nbsp; ${s.rare?'Lendária · '+types[k.t]:types[k.t]} &nbsp; ◆</footer></${tag}>`
 }
 const $=s=>document.querySelector(s)
 let page=0,draft=[],focusCol=0
@@ -463,7 +532,7 @@ function builder(){
  <button id="motion22" type="button" aria-pressed="${motionHV}" aria-label="${motionHV?'Pausar cenário':'Animar cenário'}" title="${motionHV?'Pausar cenário':'Animar cenário'}" onclick="toggleMotion22()"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause22" d="M8 5v14M16 5v14"/><path class="play22" d="M6 4v16l13-8Z" fill="currentColor"/></svg></button></div></div>
  <div class="count"><small>Cartas selecionadas</small><b id="total"></b></div></nav>
  <div class="tools"><div class="categories">${types.map((t,i)=>`<button id="cat${i}" onclick="tab=${i};page=0;fill()">${image('type'+i)}${t} <b></b></button>`).join('')}</div>
- <input type="search" placeholder="Buscar carta" aria-label="Buscar carta" oninput="query=this.value;page=0;fill()"><label><input type="checkbox" onchange="only=this.checked;page=0;fill()">No deck</label></div>
+ <input type="search" placeholder="Carta ou lendária" aria-label="Buscar carta" oninput="query=this.value;page=0;fill()"><label><input type="checkbox" onchange="only=this.checked;page=0;fill()">No deck</label></div>
  <div class="row note"><span id="hint" role="status"></span><span class="push" id="range"></span></div>
  <div class="stacks"></div>
  <nav class="pages"><button id="prev" onclick="page--;fill()">‹ Anterior</button><b id="pg"></b><button id="after" onclick="page++;fill()">Próxima ›</button></nav>
@@ -496,7 +565,7 @@ function toggle(id){
 function expand(b){b.parentElement.querySelector('.open')?.classList.remove('open');b.classList.add('open')}
 function fill(){
  updateCount()
- let list=cards.filter(k=>k.c===clan&&k.t===tab&&(!only||draft.includes(k.id))&&fold(k.n).includes(fold(query)))
+ let list=cards.filter(k=>k.c===clan&&k.t===tab&&(!only||draft.includes(k.id))&&fold(k.n+' '+(k.formerName||'')+(k.spec.rare?' lendária':'')).includes(fold(query)))
  const pages=Math.ceil(list.length/16)||1
  page=Math.min(pages-1,Math.max(0,page))
  let part=list.slice(page*16,page*16+16)
@@ -526,13 +595,15 @@ function bar(i){
  locks=[p.skip>0||p.freeze>0||(i===g.active&&g.blocked?.[0]&&g.phase<3),p.freeze>0||(g.active!==i&&g.blocked?.[1]&&g.phase<3)]
  return `<div class="bar ${mine?'lit':''}">${image('portrait'+p.c,'face')}<div class="identity"><small>${i?esc(net?.other||'Computador'):esc(profile?.name||'Você')}</small><h3>${clans[p.c]}</h3></div>
  <div class="orbs">${types.map((t,j)=>`<div class="orb ${mine&&j===g.phase?'lit':''}" style="--fire:${['#ff3615','#3998ff','#c25eff'][j]}">${image('type'+j)}<span>${t}</span></div>`).join('')}</div>
- <div class="vitals" id="life${i}">${image('hp'+p.c,'relic')}<span class="value">${hp}</span><small>Pontos de<br>${life[p.c]}</small><div class="deltas"></div></div>
+ <div class="vitals" id="life${i}">${emblem(p.c,hp,i)}<span class="value">${hp}</span><small>Pontos de<br>${life[p.c]}</small><div class="deltas"></div></div>
  <div class="locks">${locks.map((active,j)=>`<div class="lock ${active?'prohibited':''}" aria-label="${['Ataque','Defesa'][j]} ${active?'proibido':'livre'}"><div>${image('type'+j)}</div><span>Proibido<br>${j?'defender':'atacar'}</span></div>`).join('')}</div></div>`
 }
 function leave(){if(net)return askExit();if(testing)return leaveTest();popup('Sair do duelo?','<p>Seu deck será mantido. A desistência fica registrada separadamente.</p><button onclick="if(!g.end)recordGame(1);lobby()">Sair da partida</button> <button onclick="modal.close()">Continuar</button>')}
 function historyLog(){popup('Histórico',g.log.slice().reverse().map(t=>'<p>'+esc(t)+'</p>').join('')||'A partida começou.')}
 function pile(p){return `<div class="pile" title="Cartas restantes" style="--back:url(${art['back'+p.c]})"><b>${p.deck.length}</b></div>`}
 function selectCard(id){
+ if(net?.pending)return
+ if(g.paintKeys)g.paintKeys[1]=null
  selected=cards[id]
  const preview=$('aside .card')
  if(preview)preview.outerHTML=card(selected)
@@ -546,22 +617,44 @@ function render(){
  const typing=document.activeElement?.id==='msg',cursor=typing?document.activeElement.selectionStart:0
  let shown=selected||g.played.filter(Boolean).at(-1)
  const activity=g.p.flatMap((p,i)=>[p.curse?'Maldição':null,p.silence||i===g.active&&g.blocked?.[2]?'Magia impedida':null,p.dots.length?'Dano contínuo':null].filter(Boolean).map(s=>(i?(net?'Rival':'CPU'):'Você')+' · '+s)).join(' / ')
- app.innerHTML=`<section class="arena" data-clan="${clan}">${bar(1)}<div class="field"><div class="table"><div class="hand">${pile(q)}${q.hand.map(()=>image('back'+q.c,'back')).join('')}</div>
- <div class="middle"><div class="clock">${glass}<b id="seconds">—</b><div class="track"><i></i></div><small id="hold"></small></div>
- ${tableCards()}<div class="result" aria-live="polite">${summary()}</div></div>
- <div class="hand mine">${pile(p)}${p.hand.map(k=>card(k,'onclick="selectCard('+k.id+')"',(can&&list.includes(k)?'eligible ':'')+(k===selected?'on':''))).join('')}</div></div>
- <aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':net?'Adversário':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="again()">Revanche</button><button onclick="lobby()">Voltar</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="move(null)">Passar</button>`:'<span>'+(list.length?'Vez do adversário':'Avançando…')+'</span>'}</div></aside></div>${bar(0)}
+ const keys=[q.hand.length+'-'+q.deck.length,[p.deck.length,p.hand.map(k=>k.id),selected?.id,can&&list.map(k=>k.id)].join('|')]
+ const drawEnemy=()=>`<div class="hand">${pile(q)}${q.hand.map(()=>image('back'+q.c,'back')).join('')}</div>`
+ const drawMine=()=>`<div class="hand mine">${pile(p)}${p.hand.map(k=>card(k,'onclick="selectCard('+k.id+')"',(can&&list.includes(k)?'eligible ':'')+(k===selected?'on':''))).join('')}</div>`
+ const middle=`<div class="middle"><div class="clock">${glass}<b id="seconds">—</b><div class="track"><i></i></div><small id="hold"></small></div>
+ ${tableCards()}<div class="result" aria-live="polite">${summary()}</div></div>`,panel=`<aside><small class="cue">${g.end|| (done?'Resultado':(you?'Sua vez':net?'Adversário':'CPU')+' · '+types[g.phase])}</small>${shown?card(shown):'<p>Nenhuma carta</p>'}<div class="actions">${g.end?'<button class="primary" onclick="again()">Revanche</button><button onclick="lobby()">Voltar</button>':done?'<span>Resolvendo…</span>':can?`<button class="primary" onclick="move(selected)" ${ready?'':'disabled'}>Jogar ${types[g.phase]}</button><button onclick="move(null)">Passar</button>`:'<span class="reason23" role="status">'+(list.length?'Vez do adversário':you?esc(noAction23(g)):'Rival sem jogada')+'</span>'}</div></aside>`
+ const board=app.querySelector?.('.arena')
+ if(!board||g.screen!==board){
+  app.innerHTML=`<section class="arena" data-clan="${clan}">${bar(1)}<div class="field"><div class="table">${drawEnemy()}${middle}${drawMine()}</div>${panel}</div>${bar(0)}
  <form class="chat" onsubmit="submitChat(event)"><button type="button" onclick="leave()">${testing?'Voltar ao editor':'Sair'}</button><button type="button" onclick="rules()">Regras</button><button type="button" onclick="historyLog()">Histórico</button><button type="button" aria-label="Som e música" aria-pressed="${sound}" onclick="sound=!sound;muted=!sound;mix();soundtrack();this.textContent=sound?'Som ligado':'Sem som';this.setAttribute('aria-pressed',sound)">${sound?'Som ligado':'Sem som'}</button><button type="button" onclick="showChat()">${net?'Chat'+(net.unread?' ('+net.unread+')':''):'Chat local'}</button><label><input id="msg" autocomplete="off" aria-label="Mensagem" maxlength="200" oninput="chatText=this.value" value="${esc(chatText)}" placeholder="${net?'Mensagem ao adversário':'Mensagem para o computador · respostas automáticas'}"></label><button type="submit">Enviar</button></form></section>`
+  g.screen=app.querySelector?.('.arena')
+ }else{
+  const bars=board.querySelectorAll('.bar')
+  bars[0].outerHTML=bar(1);bars[1].outerHTML=bar(0)
+  if(keys[0]!==g.paintKeys[0])board.querySelector('.hand').outerHTML=drawEnemy()
+  if(keys[1]!==g.paintKeys[1])board.querySelector('.mine').outerHTML=drawMine()
+  board.querySelector('.middle').outerHTML=middle
+  board.querySelector('aside').outerHTML=panel
+  const chat=board.querySelector('button[onclick="showChat()"]')
+  if(net&&chat)chat.textContent=net.unread?'Chat ('+net.unread+')':'Chat'
+ }
+ g.paintKeys=keys
  if(typing){$('#msg').focus({preventScroll:true});$('#msg').setSelectionRange(cursor,cursor)}
  if(activity)$('.cue').title=activity
+ if(g.lastPass23&&performance.now()-g.lastPass23.at<3200){
+  const hold=$('.clock')
+  hold.insertAdjacentHTML('beforeend','<small class="pass23" role="status">'+esc(g.lastPass23.reason)+'</small>')
+  const note=$('.pass23')
+  setTimeout(()=>note?.remove?.(),Math.max(0,3200-performance.now()+g.lastPass23.at))
+ }
  paintClock()
 }
+function skipDelay23(){return g.phase===1&&!g.played[0]?650:1650}
 function paintClock(){
  if(!g||!$('#seconds'))return
  const ms=Math.max(0,deadline-performance.now()),s=Math.ceil(ms/1000),def=g.phase===1
- $('#seconds').textContent=deadline?s+'s':'—'
+ $('#seconds').textContent=net?.waitReady?'…':deadline?s+'s':'—'
  $('.clock').className='clock '+(deadline&&s<=5?'urgent':deadline&&s<=10?'warn':'')
- $('.track i').style.width=(deadline?ms/200:0)+'%'
+ $('.track i').style.width=(deadline?100*ms/decision23:0)+'%'
  $('#hold').textContent='T'+g.turn+(deadline?' · '+types[g.phase]:'')
  if(s>0&&s<=5&&s!==lastBeep&&actor(g)===0&&audio&&sound){
  lastBeep=s
@@ -587,12 +680,12 @@ function step(){if(net)return onlinePhase();
  timer=setTimeout(()=>{
  if(g.end)return outcome()
  g.initial=g.p.map(p=>p.hp);advance(g);step()
- },3500);return
+ },result23);return
  }
- if(g.end){render();showChanges();timer=setTimeout(outcome,1300);return}
- if(list.length){deadline=performance.now()+20000;lastBeep=0}
+ if(g.end){render();showChanges();timer=setTimeout(outcome,result23);return}
+ if(list.length){deadline=performance.now()+decision23;lastBeep=0}
  render();showChanges();g.initial=null
- if(!list.length){timer=setTimeout(()=>{play(g,null);step()},550);return}
+ if(!list.length){timer=setTimeout(()=>{play(g,null);step()},skipDelay23());return}
  if(document.activeElement?.id!=='msg')$('.mine .eligible.on')?.scrollIntoView({block:'nearest',inline:'nearest'})
  tickId=setInterval(()=>{if(performance.now()>=deadline)finishPhase(null);else paintClock()},100)
  if(cpu)timer=setTimeout(()=>finishPhase(bot(g)),1800)
@@ -688,10 +781,10 @@ function previous21(){
 }
 function archiveHV(){
  app.innerHTML=`<section class="book"><nav><h2>Biblioteca de cartas</h2><button onclick="lobby()">Voltar ao salão</button></nav>
- <div class="row catalogHV"><select aria-label="Clã" onchange="listHV()" id="school">${clans.map((c,i)=>'<option '+(i===clan?'selected':'')+' value="'+i+'">'+c+'</option>').join('')}</select><select aria-label="Tipo" id="kind" onchange="listHV()"><option value="-1">Todos os tipos</option>${types.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')}</select><input type="search" aria-label="Buscar carta" id="look" placeholder="Buscar carta" oninput="listHV()"></div><div id="indexHV"></div></section>`;listHV()
+ <div class="row catalogHV"><select aria-label="Clã" onchange="listHV()" id="school">${clans.map((c,i)=>'<option '+(i===clan?'selected':'')+' value="'+i+'">'+c+'</option>').join('')}</select><select aria-label="Tipo" id="kind" onchange="listHV()"><option value="-1">Todos os tipos</option>${types.map((t,i)=>'<option value="'+i+'">'+t+'</option>').join('')}</select><input type="search" aria-label="Buscar carta" id="look" placeholder="Carta ou lendária" oninput="listHV()"></div><div id="indexHV"></div></section>`;listHV()
 }
 function listHV(n=0){
- const list=cards.filter(k=>k.c===+$('#school').value&&(+$('#kind').value<0||k.t===+$('#kind').value)&&fold(k.n).includes(fold($('#look').value)))
+ const list=cards.filter(k=>k.c===+$('#school').value&&(+$('#kind').value<0||k.t===+$('#kind').value)&&fold(k.n+' '+(k.formerName||'')+(k.spec.rare?' lendária':'')).includes(fold($('#look').value)))
  $('#indexHV').innerHTML=`<nav class="pages"><button ${n?'':'disabled'} onclick="listHV(${n-1})">‹ Anterior</button><span>${list.length?1+8*n:0}–${Math.min(list.length,8*n+8)} de ${list.length}</span><button ${(n+1)*8>=list.length?'disabled':''} onclick="listHV(${n+1})">Próxima ›</button></nav><div class="libraryHV">${list.slice(n*8,n*8+8).map(k=>card(k,'onclick="inspectHV('+k.id+')"')).join('')}</div>`
 }
 function inspectHV(id){popup(esc(cards[id].n),'<div class="bigHV">'+card(cards[id])+'</div>')}

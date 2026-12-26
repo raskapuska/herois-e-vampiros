@@ -1,22 +1,25 @@
 function emblem(c,hp,i){
- const h=hp/40,id='v'+i,cracks=['M40 3L34 14 42 21 36 30 43 40','M11 25L23 29 19 34 31 34 39 39','M38 41L45 48 36 55 43 64 38 79','M70 23L61 31 55 29 47 38 42 36','M25 14L35 22 30 29 36 46 28 56']
- const path='M21 11 C21 27 32 31 37 40 C32 48 21 51 21 69 H59 C59 51 48 48 43 40 C48 31 59 27 59 11Z'
- const brass='<linearGradient id="gold'+id+'"><stop stop-color="#754522"/><stop offset=".37" stop-color="#fff0a3"/><stop offset=".69" stop-color="#ab632d"/><stop offset="1" stop-color="#ffe0a2"/></linearGradient>'
- let pigment=c===2?'#bb48ff':'#df0f2c'
- const crack=cracks.slice(0,hp===40?0:hp<=5?5:Math.floor((40-hp)/10)+1).map(d=>'<path d="'+d+'" stroke="#fbe2b1" stroke-width="4" opacity=".7"/><path d="'+d+'" stroke="#100705" stroke-width="3"/>').join('')
- const href=art['hp'+c]
- const content=c===0?`<clipPath id="clip${id}"><path d="${path}"/></clipPath><path d="${path}" fill="#271b1c" stroke="#ffe4bc" stroke-width="2"/>
- <g clip-path="url(#clip${id})"><rect x="19" y="${69-58*h}" width="43" height="${58*h}" fill="url(#red${id})"/><path d="M22 ${69-58*h}h36" stroke="#ffb3a9" stroke-width="2"/><path d="M26 15Q26 25 34 30M26 65Q26 59 33 51" stroke="white" opacity=".6" fill="none" stroke-width="3"/></g>
- <path d="M16 10v60M64 10v60M12 8H68M12 72H68" stroke="url(#gold${id})" stroke-width="5" stroke-linecap="round"/>`:
- `<mask id="mask${id}"><image width="80" height="80" href="${href}"/></mask><image width="80" height="80" href="${href}" style="filter:brightness(${.44+.56*h}) saturate(${h*1.25})"/>`+
- (c===2?`<ellipse cx="40" cy="28" rx="23" ry="5.7" fill="#15091e"/><ellipse cx="40" cy="${32-4*h}" rx="${22*h}" ry="${5*h}" fill="url(#red${id})"/>`:
- `<g mask="url(#mask${id})" fill="none" transform="${c===3?'rotate(28 40 40)':''}">${crack}</g>`)
- return `<svg class="relic ${hp<=5?'critical':''}" viewBox="0 0 80 80" aria-hidden="true"><defs>${brass}<linearGradient id="red${id}"><stop stop-color="#410019"/><stop offset=".32" stop-color="${pigment}"/><stop offset=".55" stop-color="${c===2?'#f9dcff':'#ff545b'}"/><stop offset="1" stop-color="#4b041f"/></linearGradient></defs>${content}</svg>`
+ const h=Math.max(0,Math.min(1,hp/40)),stage=hp>30?0:hp>20?1:hp>10?2:hp>5?3:4
+ const id='res'+i,level=['Íntegro','Ferido','Danificado','Crítico','Agonizante'][stage]
+ const name=['Frasco de sangue','Cruz','Caldeirão','Besta'][c]
+ const cracks=[
+ ['M28 37l9 5-3 6 6 4','M54 61l-12 2-4-6-5 7-4 9','M43 22l-5 7 4 5-7 7','M12 65l14-5 2-6 8 1'],
+ ['M32 13l10 10-5 8 6 6','M7 25l14 6 5-5 12 4','M47 68l-11-9 6-8-5-9','M70 24l-12 6-6-5-11 8-6 6'],
+ ['M11 40l12 4-2 6 8 6','M64 53l-10-3-4 7 5 9','M31 33l7 10-4 8 7 6-6 11','M57 36l-11 6 2 7-9 8'],
+ ['M31 16l8 6-3 7 7 6','M12 20l11-4 4 6 8-1','M47 60l-10-8 5-7-5-6','M65 22l-9-5-6 6-9 1']
+ ][c].slice(0,stage).map(d=>`<path d="${d}" stroke="#ffdfa1" opacity=".78" stroke-width="3"/><path d="${d}" stroke="#100703" stroke-width="2"/>`).join('')
+ const y=71-34*h
+ const accent=c===0?`<path d="M10 ${y}H70V74H10Z" fill="#b70016" opacity=".38"/><path d="M16 ${y}Q35 ${y-2} 64 ${y}" stroke="#ff9883" opacity=".8"/>`:c===2?`<ellipse cx="40" cy="30" rx="${19*h}" ry="${5*h}" fill="#e6a1ff" opacity=".7"/>`:''
+ return `<svg class="relic wear${stage}" viewBox="0 0 80 80" role="img" aria-label="${name} · ${level}"><title>${name} · ${level}</title>
+ <defs><image id="${id}" href="${art['hp'+c]}" width="80" height="80"/><mask id="mask${i}" style="mask-type:alpha"><use href="#${id}"/></mask><clipPath id="fill${i}"><rect y="${c===0?y:80*(1-h)}" width="80" height="80"/></clipPath></defs>
+ <use href="#${id}" style="filter:brightness(${.55+.4*h}) saturate(${.1+.32*h})"/>
+ <use href="#${id}" clip-path="url(#fill${i})"/>
+ <g mask="url(#mask${i})" fill="none" stroke-linejoin="round">${accent}${cracks}</g></svg>`
 }
 function summary(){
  const r=g.phase===4?g.last:calc(g),atk=g.played[0],magic=g.played[2],mg=r.hit-r.attack
  if(!atk&&!magic)return ''
- return `<div class="impact"><span>Ataque <b>${r.hit-mg}</b></span>${mg?'<span>Magia <b>+'+mg+'</b></span>':''}<span class="blue">Bloqueio <b>${r.stopped?'−'+r.stopped:'0'}</b></span><span class="red">Dano <b>${r.hurt}</b></span></div>`
+ return `<div class="impact"><span>Ataque <b>${r.hit-mg}</b></span>${mg?'<span>Magia <b>+'+mg+'</b></span>':''}<span class="blue">Bloqueio <b>${r.stopped>r.shield?'−'+(r.stopped-r.shield):'0'}</b></span>${r.shield?'<span>Proteção <b>−'+r.shield+'</b></span>':''}<span class="red">Dano <b>${r.hurt}</b></span></div>`
 }
 function tableCards(){
  return '<div class="contest">'+g.played.map((k,j)=>{
@@ -35,7 +38,7 @@ function showChanges(){
  const a=g.last,attacking=g.active===i
  hit=attacking?a.self:a.hurt+a.back
  heal=Math.max(0,after-before+Math.min(hit,before+(attacking?a.heal:a.restore)))
- if(!attacking)block=a.stopped
+ if(!attacking)block=a.stopped-a.shield
  }
  const el=$('#life'+i)
  if(!el||(!hit&&!heal&&!block))return

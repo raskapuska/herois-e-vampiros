@@ -1,12 +1,22 @@
-// Beta 2.1. Arte é só a ilustração. Nunca carregar atributos de uma imagem.
+// Beta 2.3. Arte é só a ilustração. Nunca carregar atributos de uma imagem.
 // O catálogo do manual 1 é convertido uma vez, após todas as revisões.
 const limits21=[[15,18],[9,11],[6,10]]
 const legends21=[478,32,77,193]
+const guards23=[326,414,101,217],spells23=[389,469,156,276]
+const names23=['Manto da Eternidade','Intervenção Divina','Pacto das Sombras','Fortaleza Selvagem','Eclipse de Sangue','Juízo Final','Ritual Proibido','A Grande Caçada']
 const original21=fixedDecks.map(d=>d.slice())
 function convert21(k){
  const id=k.id,c=k.c,d=k.d
  const s=manualStats(k),starter=original21[c].includes(id)
- s.rare=k.t===0&&id===legends21[c]
+ s.rare=id===[legends21,guards23,spells23][k.t][c]
+ s.unlock=s.rare?[13,9,11][k.t]:1
+ if(s.rare&&k.t){
+  k.formerName=k.n;k.n=names23[c+4*(k.t-1)]
+  const magic=k.t===2,power=magic?[7,6,8,7][c]:0,cost=magic?(c===2?6:5):0
+  const extra=['Sem magia no próximo turno.','Remova uma maldição.','Sem magia no próximo turno.','O inimigo revela a mão.'][c]
+  const text=magic?'T11+ · Passe o ataque. Sofra '+cost+' e cause '+power+' de dano. '+extra:'Do turno 9 em diante. Ganhe 8 de bloqueio.'
+  return Object.freeze({...manualStats(),rare:true,unlock:s.unlock,block:magic?0:8,power,cost,penalty:magic&&(c===0||c===2),cleanse:magic&&c===1,text})
+ }
  s.reflect=0
  s.penalty=false
  s.ticks=/no início/.test(d)?number(d,/próximos (\d+)/)||1:0
@@ -38,11 +48,16 @@ function convert21(k){
   if([80,94].includes(id))s.block++
   if(!starter&&s.block>=4)s.block--
   if(!starter&&c===2&&s.heal>=2&&id%2===0)s.heal--
-  s.block=Math.max(0,Math.min(6,s.block))
+  if(s.block>3)s.block=(s.reflect||s.heal||s.draw||d.includes('Todo dano'))?3:4
+  if([313,327,333,316,323,332,393,407,413,396,402,412,409,237,209,203].includes(id))s.block=4
+  if(s.cost&&s.block)s.block=5
+  if(s.extraBlock)s.extraBlock=4
+  s.block=Math.max(0,s.block)
  }else{
   s.power=Math.min(s.power,4)
   s.penalty=!s.ticks&&(s.power<4||c===2&&starter)
   s.cost=s.penalty?0:s.power===4?2:1
+  if([130,151].includes(id))s.cost=1
   if(s.ticks)s.dot=Math.min(s.dot,Math.floor((4-s.power)/s.ticks))
  }
  let text=d.replace(/^Sofra \d+ pontos? de dano\. /,'')
@@ -69,7 +84,7 @@ const count21=ids=>types.map((_,t)=>ids.filter(i=>cards[i].t===t).length)
 function valid21(c,ids){
  return Number.isInteger(c)&&c>=0&&c<4&&Array.isArray(ids)&&ids.length===35&&new Set(ids).size===35&&
  ids.every(i=>Number.isInteger(i)&&cards[i]?.c===c&&!cards[i].pending)&&
- ids.filter(i=>cards[i].spec.rare).length<=1&&count21(ids).every((n,t)=>n>=limits21[t][0]&&n<=limits21[t][1])
+ types.every((_,t)=>ids.filter(i=>cards[i].t===t&&cards[i].spec.rare).length<=1)&&count21(ids).every((n,t)=>n>=limits21[t][0]&&n<=limits21[t][1])
 }
 const additions21=[[280,286,288,365,368],[0,4,5,445,448],[40,66,68,127,132],[160,162,164,252,255]]
 fixedDecks.forEach((d,c)=>d.push(...additions21[c]))
